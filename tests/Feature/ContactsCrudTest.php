@@ -1,0 +1,399 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Language;
+use App\Models\Contact;
+use App\Models\ContactBusiness;
+use App\Models\Country;
+use App\Models\State;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ContactsCrudTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_contact_write_routes_require_authentication(): void
+    {
+        $contact = Contact::factory()->create();
+
+        $this->postJson('/api/contact', [])->assertUnauthorized();
+        $this->putJson("/api/contact/{$contact->id}", [])->assertUnauthorized();
+        $this->deleteJson("/api/contact/{$contact->id}")->assertUnauthorized();
+    }
+
+    public function test_it_creates_a_contact_with_nested_relations(): void
+    {
+        $actor = User::factory()->create();
+        $state = State::factory()->create();
+
+        $response = $this->actingAsApi($actor)->postJson('/api/contact', [
+            ...$this->requiredContactPayload('company'),
+            'name' => 'Acme',
+            'email' => 'info@acme.com',
+            'tax_id' => 'RFC123',
+            'phones' => [$this->phonePayload($state->country)],
+            'addresses' => [$this->addressPayload($state)],
+            'events' => [$this->eventPayload()],
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.name', 'Acme')
+            ->assertJsonPath('data.type', 'company')
+            ->assertJsonPath('data.user_id', $actor->id)
+            ->assertJsonPath('data.updated_by', $actor->id)
+            ->assertJsonPath('data.status.code', 'new')
+            ->assertJsonPath('data.contact_method', 'email')
+            ->assertJsonCount(1, 'data.phones')
+            ->assertJsonPath('data.phones.0.phone', '5551234567')
+            ->assertJsonPath('data.phones.0.main', true)
+            ->assertJsonPath('data.phones.0.updated_by', $actor->id)
+            ->assertJsonCount(1, 'data.addresses')
+            ->assertJsonPath('data.addresses.0.city', 'Austin')
+            ->assertJsonPath('data.addresses.0.main', true)
+            ->assertJsonPath('data.addresses.0.updated_by', $actor->id)
+            ->assertJsonCount(1, 'data.events')
+            ->assertJsonPath('data.events.0.name', 'Kickoff')
+            ->assertJsonPath('data.events.0.confirmed', true)
+            ->assertJsonPath('data.events.0.attended', false)
+            ->assertJsonPath('data.events.0.updated_by', $actor->id);
+
+        $contact = Contact::query()->where('tax_id', 'RFC123')->first();
+
+        $this->assertNotNull($contact);
+        $this->assertSame($actor->id, $contact->user_id);
+        $this->assertSame(1, $contact->phones()->count());
+        $this->assertSame(1, $contact->addresses()->count());
+        $this->assertSame(1, $contact->events()->count());
+    }
+
+    public function test_user_id_defaults_to_the_authenticated_user(): void
+    {
+        $actor = User::factory()->create();
+
+        $this->actingAsApi($actor)
+            ->postJson('/api/contact', [...$this->requiredContactPayload('person'), 'name' => 'Solo'])
+            ->assertCreated()
+            ->assertJsonPath('data.user_id', $actor->id);
+    }
+
+    public function test_it_rejects_duplicate_tax_id(): void
+    {
+        $actor = User::factory()->create();
+        Contact::factory()->create(['user_id' => $actor->id, 'tax_id' => 'RFC123']);
+
+        $this->actingAsApi($actor)
+            ->postJson('/api/contact', [
+                ...$this->requiredContactPayload('company'),
+                'name' => 'Other',
+                'tax_id' => 'RFC123',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['tax_id']);
+    }
+
+    public function test_company_id_must_be_an_existing_company_and_not_self(): void
+    {
+        $actor = User::factory()->create();
+        $person = Contact::factory()->person()->create(['user_id' => $actor->id]);
+        $company = Contact::factory()->company()->create(['user_id' => $actor->id]);
+
+        $this->actingAsApi($actor)
+            ->postJson('/api/contact', [
+                ...$this->requiredContactPayload('person'),
+                'name' => 'Child',
+                'company_id' => $person->id,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['company_id']);
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$company->id}", ['company_id' => $company->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['company_id']);
+    }
+
+    public function test_it_syncs_nested_relations_and_soft_deletes_removed_items(): void
+    {
+        $actor = User::factory()->create();
+        $state = State::factory()->create();
+        $contact = $this->createContactWithRelations($actor, $state);
+
+        $keptPhone = $contact->phones->first();
+        $removedPhone = $contact->phones->last();
+        $keptAddress = $contact->addresses->first();
+        $removedAddress = $contact->addresses->last();
+        $keptEvent = $contact->events->first();
+        $removedEvent = $contact->events->last();
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$contact->id}", [
+                'phones' => [[
+                    'id' => $keptPhone->id,
+                    ...$this->phonePayload($state->country, $keptPhone->phone),
+                ]],
+                'addresses' => [[
+                    'id' => $keptAddress->id,
+                    ...$this->addressPayload($state, $keptAddress->city),
+                ]],
+                'events' => [[
+                    'id' => $keptEvent->id,
+                    ...$this->eventPayload($keptEvent->name),
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.phones')
+            ->assertJsonPath('data.phones.0.id', $keptPhone->id)
+            ->assertJsonCount(1, 'data.addresses')
+            ->assertJsonPath('data.addresses.0.id', $keptAddress->id)
+            ->assertJsonCount(1, 'data.events')
+            ->assertJsonPath('data.events.0.id', $keptEvent->id);
+
+        $this->assertSoftDeleted($removedPhone);
+        $this->assertSoftDeleted('contact_address', ['address_id' => $removedAddress->id]);
+        $this->assertSoftDeleted('contact_event', ['event_id' => $removedEvent->id]);
+    }
+
+    public function test_it_restores_a_previously_detached_address(): void
+    {
+        $actor = User::factory()->create();
+        $state = State::factory()->create();
+        $contact = $this->createContactWithRelations($actor, $state);
+        $address = $contact->addresses->first();
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$contact->id}", ['addresses' => []])
+            ->assertOk()
+            ->assertJsonPath('data.addresses', []);
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$contact->id}", [
+                'addresses' => [[
+                    'id' => $address->id,
+                    ...$this->addressPayload($state, $address->city),
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.addresses')
+            ->assertJsonPath('data.addresses.0.id', $address->id);
+    }
+
+    public function test_it_soft_deletes_a_contact_and_hides_it_from_show(): void
+    {
+        $actor = User::factory()->create(['language' => Language::English]);
+        $state = State::factory()->create();
+        $contact = $this->createContactWithRelations($actor, $state);
+        $phone = $contact->phones->first();
+
+        $this->actingAsApi($actor)
+            ->deleteJson("/api/contact/{$contact->id}")
+            ->assertOk()
+            ->assertJsonPath('message', 'Deleted.');
+
+        $this->assertSoftDeleted($contact);
+        $this->assertSoftDeleted($phone);
+        $this->assertSame($actor->id, $contact->fresh()->updated_by);
+        $this->assertSame($actor->id, $phone->fresh()->updated_by);
+        $this->assertSame(0, $contact->addresses()->count());
+        $this->assertSame(0, $contact->events()->count());
+
+        $this->actingAsApi($actor)
+            ->getJson("/api/contact/{$contact->id}")
+            ->assertNotFound();
+    }
+
+    private function createContactWithRelations(User $actor, State $state): Contact
+    {
+        $response = $this->actingAsApi($actor)->postJson('/api/contact', [
+            ...$this->requiredContactPayload('company'),
+            'name' => 'Acme',
+            'phones' => [
+                $this->phonePayload($state->country, '1111111111'),
+                $this->phonePayload($state->country, '2222222222'),
+            ],
+            'addresses' => [
+                $this->addressPayload($state, 'Austin'),
+                $this->addressPayload($state, 'Dallas'),
+            ],
+            'events' => [
+                $this->eventPayload('Kickoff'),
+                $this->eventPayload('Follow-up'),
+            ],
+        ]);
+
+        $response->assertCreated();
+
+        return Contact::query()->findOrFail($response->json('data.id'));
+    }
+
+    public function test_create_requires_country_business_and_contact_method(): void
+    {
+        $actor = User::factory()->create();
+
+        $this->actingAsApi($actor)
+            ->postJson('/api/contact', ['name' => 'Acme', 'type' => 'company'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['country_id', 'contact_business_id', 'contact_method']);
+    }
+
+    public function test_it_rejects_a_business_that_does_not_match_country_or_type(): void
+    {
+        $actor = User::factory()->create();
+        $mexico = Country::query()->where('code', 'MX')->firstOrFail();
+        $usa = Country::query()->where('code', 'US')->firstOrFail();
+        $mxPerson = ContactBusiness::query()
+            ->where('country_id', $mexico->id)
+            ->where('type', 'person')
+            ->firstOrFail();
+
+        $this->actingAsApi($actor)
+            ->postJson('/api/contact', [
+                'name' => 'Acme',
+                'type' => 'company',
+                'country_id' => $usa->id,
+                'contact_business_id' => $mxPerson->id,
+                'contact_method' => 'email',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['contact_business_id']);
+    }
+
+    public function test_list_and_detail_expose_catalog_fields(): void
+    {
+        $actor = User::factory()->create();
+        $contact = Contact::factory()->company()->create(['user_id' => $actor->id]);
+        $token = $actor->createToken('api')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/contacts')
+            ->assertOk()
+            ->assertJsonPath('data.0.country_id', $contact->country_id)
+            ->assertJsonPath('data.0.contact_business_id', $contact->contact_business_id)
+            ->assertJsonPath('data.0.business.id', $contact->contact_business_id)
+            ->assertJsonPath('data.0.status.code', 'new');
+
+        $this->withToken($token)
+            ->getJson("/api/contact/{$contact->id}")
+            ->assertOk()
+            ->assertJsonPath('data.language', 'English')
+            ->assertJsonPath('data.business.code', $contact->business->code)
+            ->assertJsonPath('data.status.code', 'new');
+    }
+
+    public function test_it_keeps_a_single_main_phone_and_address(): void
+    {
+        $actor = User::factory()->create();
+        $state = State::factory()->create();
+        $country = $state->country;
+
+        $created = $this->actingAsApi($actor)->postJson('/api/contact', [
+            ...$this->requiredContactPayload('company'),
+            'name' => 'Acme',
+            'phones' => [
+                $this->phonePayload($country, '1111111111') + ['main' => true],
+                $this->phonePayload($country, '2222222222') + ['main' => true],
+            ],
+            'addresses' => [
+                $this->addressPayload($state, 'Austin') + ['main' => false],
+                $this->addressPayload($state, 'Dallas') + ['main' => true],
+            ],
+        ]);
+
+        $created->assertCreated()
+            ->assertJsonPath('data.phones.0.main', false)
+            ->assertJsonPath('data.phones.1.main', true)
+            ->assertJsonPath('data.addresses.0.main', false)
+            ->assertJsonPath('data.addresses.1.main', true);
+
+        $contactId = $created->json('data.id');
+        $firstPhoneId = $created->json('data.phones.0.id');
+        $secondPhoneId = $created->json('data.phones.1.id');
+        $firstAddressId = $created->json('data.addresses.0.id');
+        $secondAddressId = $created->json('data.addresses.1.id');
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$contactId}", [
+                'phones' => [
+                    $this->phonePayload($country, '1111111111') + ['id' => $firstPhoneId, 'main' => true],
+                    $this->phonePayload($country, '2222222222') + ['id' => $secondPhoneId, 'main' => false],
+                ],
+                'addresses' => [
+                    $this->addressPayload($state, 'Austin') + ['id' => $firstAddressId, 'main' => true],
+                    $this->addressPayload($state, 'Dallas') + ['id' => $secondAddressId, 'main' => false],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.phones.0.main', true)
+            ->assertJsonPath('data.phones.1.main', false)
+            ->assertJsonPath('data.addresses.0.main', true)
+            ->assertJsonPath('data.addresses.1.main', false);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function requiredContactPayload(string $type): array
+    {
+        $country = Country::query()->where('code', 'MX')->firstOrFail();
+        $business = ContactBusiness::query()
+            ->where('country_id', $country->id)
+            ->where('type', $type)
+            ->firstOrFail();
+
+        return [
+            'name' => 'Contact',
+            'type' => $type,
+            'country_id' => $country->id,
+            'contact_business_id' => $business->id,
+            'contact_method' => 'email',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function phonePayload(Country $country, string $phone = '5551234567'): array
+    {
+        return [
+            'country_id' => $country->id,
+            'phone' => $phone,
+            'type' => 'business',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function addressPayload(State $state, string $city = 'Austin'): array
+    {
+        return [
+            'type' => 'business',
+            'line_1' => '1 Main St',
+            'city' => $city,
+            'zip_code' => '78701',
+            'country_id' => $state->country_id,
+            'state_id' => $state->id,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function eventPayload(string $name = 'Kickoff'): array
+    {
+        return [
+            'name' => $name,
+            'type' => 'meeting',
+            'start_at' => '2026-09-01T10:00:00',
+            'confirmed' => true,
+            'attended' => false,
+        ];
+    }
+
+    private function actingAsApi(User $user): self
+    {
+        return $this->withToken($user->createToken('api')->plainTextToken);
+    }
+}

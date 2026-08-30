@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class ContactDetailResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'type' => $this->type,
+            'email' => $this->email,
+            'job_title' => $this->job_title,
+            'tax_id' => $this->tax_id,
+            'description' => $this->description,
+            'client_at' => $this->client_at,
+            'user_id' => $this->user_id,
+            'user_login' => $this->user?->login,
+            'user_name' => $this->user?->name,
+            'company_id' => $this->company_id,
+            'country_id' => $this->country_id,
+            'contact_business_id' => $this->contact_business_id,
+            'contact_status_id' => $this->contact_status_id,
+            'image_profile' => $this->imageProfileUrl(),
+            'notes' => $this->notes,
+            'language' => $this->language?->value,
+            'contact_method' => $this->contact_method?->value,
+            'updated_by' => $this->updated_by,
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
+            'business' => new ContactBusinessResource($this->whenLoaded('business')),
+            'status' => new ContactStatusResource($this->whenLoaded('status')),
+            'phones' => ContactPhoneResource::collection($this->whenLoaded('phones')),
+            'addresses' => AddressResource::collection($this->whenLoaded('addresses')),
+            'contacts' => ContactRelatedResource::collection($this->whenLoaded('contacts')),
+            'events' => EventResource::collection($this->whenLoaded('events')),
+        ];
+    }
+}

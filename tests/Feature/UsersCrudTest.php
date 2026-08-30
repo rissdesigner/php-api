@@ -1,0 +1,217 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Language;
+use App\Models\Permission;
+use App\Models\Profile;
+use App\Models\State;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\PersonalAccessToken;
+use Tests\TestCase;
+
+class UsersCrudTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_user_write_routes_require_authentication(): void
+    {
+        $user = User::factory()->create();
+
+        $this->postJson('/api/user', [])->assertUnauthorized();
+        $this->putJson("/api/user/{$user->id}", [])->assertUnauthorized();
+        $this->deleteJson("/api/user/{$user->id}")->assertUnauthorized();
+    }
+
+    public function test_it_creates_a_user_with_address_and_access(): void
+    {
+        $actor = User::factory()->create();
+        $profile = Profile::factory()->create();
+        $permission = Permission::factory()->create();
+        $state = State::factory()->create();
+
+        $response = $this->actingAsApi($actor)->postJson('/api/user', [
+            ...$this->userPayload(),
+            'profile_ids' => [$profile->id],
+            'permission_ids' => [$permission->id],
+            'address' => $this->addressPayload($state),
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.name', 'Ada Lovelace')
+            ->assertJsonPath('data.login', 'ada')
+            ->assertJsonPath('data.updated_by', $actor->id)
+            ->assertJsonPath('data.profiles.0.id', $profile->id)
+            ->assertJsonPath('data.permissions.0.id', $permission->id)
+            ->assertJsonCount(1, 'data.address')
+            ->assertJsonPath('data.address.0.city', 'Austin')
+            ->assertJsonPath('data.address.0.updated_by', $actor->id);
+
+        $created = User::query()->where('login', 'ada')->first();
+
+        $this->assertNotNull($created);
+        $this->assertTrue(Hash::check('secret12', $created->password));
+        $this->assertSame($actor->id, $created->updated_by);
+        $this->assertTrue($created->profiles->contains($profile));
+        $this->assertTrue($created->permissions->contains($permission));
+    }
+
+    public function test_it_rejects_duplicate_login_and_email(): void
+    {
+        $actor = User::factory()->create();
+        User::factory()->create(['login' => 'ada', 'email' => 'ada@example.com']);
+
+        $this->actingAsApi($actor)
+            ->postJson('/api/user', $this->userPayload())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['login', 'email']);
+    }
+
+    public function test_it_rejects_unknown_profile_and_permission_ids(): void
+    {
+        $actor = User::factory()->create();
+
+        $this->actingAsApi($actor)
+            ->postJson('/api/user', [
+                ...$this->userPayload(),
+                'profile_ids' => [999],
+                'permission_ids' => [888],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['profile_ids.0', 'permission_ids.0']);
+    }
+
+    public function test_partial_update_does_not_change_omitted_fields(): void
+    {
+        $actor = User::factory()->create();
+        $user = User::factory()->create([
+            'name' => 'Original',
+            'notes' => 'Keep me',
+            'language' => Language::English,
+        ]);
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/user/{$user->id}", ['name' => 'Updated'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Updated')
+            ->assertJsonPath('data.notes', 'Keep me')
+            ->assertJsonPath('data.language', 'English')
+            ->assertJsonPath('data.updated_by', $actor->id);
+
+        $this->assertTrue(Hash::check('test', $user->fresh()->password));
+    }
+
+    public function test_password_is_optional_on_update(): void
+    {
+        $actor = User::factory()->create();
+        $user = User::factory()->create();
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/user/{$user->id}", ['password' => 'newpass12'])
+            ->assertOk();
+
+        $this->assertTrue(Hash::check('newpass12', $user->fresh()->password));
+    }
+
+    public function test_address_null_unlinks_the_user_address(): void
+    {
+        $actor = User::factory()->create();
+        $state = State::factory()->create();
+        $user = User::factory()->create();
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/user/{$user->id}", ['address' => $this->addressPayload($state)])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.address');
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/user/{$user->id}", ['address' => null])
+            ->assertOk()
+            ->assertJsonPath('data.address', []);
+
+        $this->assertNull($user->fresh()->address_id);
+    }
+
+    public function test_empty_access_arrays_detach_pivots(): void
+    {
+        $actor = User::factory()->create();
+        $profile = Profile::factory()->create();
+        $permission = Permission::factory()->create();
+        $user = User::factory()->create();
+        $user->profiles()->sync([$profile->id]);
+        $user->permissions()->sync([$permission->id]);
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/user/{$user->id}", [
+                'profile_ids' => [],
+                'permission_ids' => [],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.profiles', [])
+            ->assertJsonPath('data.permissions', []);
+
+        $this->assertDatabaseMissing('profile_user', ['user_id' => $user->id]);
+        $this->assertDatabaseMissing('permission_user', ['user_id' => $user->id]);
+    }
+
+    public function test_it_soft_deletes_a_user_and_revokes_tokens(): void
+    {
+        $actor = User::factory()->create(['language' => Language::English]);
+        $user = User::factory()->create();
+        $user->createToken('api');
+
+        $this->actingAsApi($actor)
+            ->deleteJson("/api/user/{$user->id}")
+            ->assertOk()
+            ->assertJsonPath('message', 'Deleted.');
+
+        $this->assertSoftDeleted($user);
+        $this->assertSame($actor->id, $user->fresh()->updated_by);
+        $this->assertSame(0, PersonalAccessToken::query()->where('tokenable_id', $user->id)->count());
+
+        $this->actingAsApi($actor)
+            ->getJson("/api/user/{$user->id}")
+            ->assertNotFound();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function userPayload(): array
+    {
+        return [
+            'name' => 'Ada Lovelace',
+            'login' => 'ada',
+            'role' => 'user',
+            'email' => 'ada@example.com',
+            'password' => 'secret12',
+            'job_title' => 'Engineer',
+            'language' => 'English',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function addressPayload(State $state): array
+    {
+        return [
+            'type' => 'home',
+            'line_1' => '1 Main St',
+            'line_2' => null,
+            'neighborhood' => null,
+            'city' => 'Austin',
+            'municipality' => null,
+            'zip_code' => '78701',
+            'country_id' => $state->country_id,
+            'state_id' => $state->id,
+        ];
+    }
+
+    private function actingAsApi(User $user): self
+    {
+        return $this->withToken($user->createToken('api')->plainTextToken);
+    }
+}
