@@ -9,7 +9,6 @@ use App\Models\Country;
 use App\Models\State;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ListEndpointsTest extends TestCase
@@ -106,7 +105,7 @@ class ListEndpointsTest extends TestCase
             ->assertJsonPath('data.0.light_mode', true)
             ->assertJsonPath('data.0.language', 'English')
             ->assertJsonPath('data.0.job_title', 'Sales Director')
-            ->assertJsonPath('data.0.image_profile', Storage::disk('public')->url('profile-images/alice.jpg'))
+            ->assertJsonPath('data.0.image_profile', 'profile-images/alice.jpg')
             ->assertJsonPath('data.0.address_name', 'United States, Texas, Austin, 1 Main St');
     }
 

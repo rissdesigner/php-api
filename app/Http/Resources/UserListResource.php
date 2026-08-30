@@ -24,7 +24,7 @@ class UserListResource extends JsonResource
             'address_id' => $this->address_id,
             'light_mode' => $this->light_mode,
             'language' => $this->language?->value,
-            'image_profile' => $this->imageProfileUrl(),
+            'image_profile' => $this->image_profile,
             'address_name' => $this->addressName(),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

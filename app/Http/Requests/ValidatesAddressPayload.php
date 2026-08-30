@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\AddressType;
 use App\Models\State;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -19,7 +20,7 @@ trait ValidatesAddressPayload
 
         return [
             "{$prefix}.id" => [...$exclude, 'sometimes', 'integer', Rule::exists('addresses', 'id')->whereNull('deleted_at')],
-            "{$prefix}.type" => [...$exclude, 'required', 'string', 'max:100'],
+            "{$prefix}.type" => [...$exclude, 'required', Rule::enum(AddressType::class)],
             "{$prefix}.line_1" => [...$exclude, 'required', 'string', 'max:255'],
             "{$prefix}.line_2" => [...$exclude, 'sometimes', 'nullable', 'string', 'max:255'],
             "{$prefix}.neighborhood" => [...$exclude, 'sometimes', 'nullable', 'string', 'max:255'],

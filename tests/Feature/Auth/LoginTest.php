@@ -5,7 +5,6 @@ namespace Tests\Feature\Auth;
 use App\Enums\Language;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class LoginTest extends TestCase
@@ -151,7 +150,7 @@ class LoginTest extends TestCase
             ->assertJsonPath('user.notes', 'Prefers compact layout.')
             ->assertJsonPath('user.language', 'English')
             ->assertJsonPath('user.job_title', 'Account Manager')
-            ->assertJsonPath('user.image_profile', Storage::disk('public')->url('profile-images/jane.jpg'));
+            ->assertJsonPath('user.image_profile', 'profile-images/jane.jpg');
     }
 
     public function test_idle_api_token_is_rejected(): void

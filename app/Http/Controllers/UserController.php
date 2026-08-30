@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\UserConfigRequest;
+use App\Http\Requests\UserImageStoreRequest;
 use App\Http\Requests\UserIndexRequest;
 use App\Http\Requests\UserStoreRequest;
 use App\Http\Requests\UserUpdateRequest;
@@ -64,6 +65,20 @@ class UserController extends Controller
         $this->users->destroy($user, $request->user());
 
         return response()->json(['message' => __('Deleted.')]);
+    }
+
+    public function storeImage(UserImageStoreRequest $request, User $user): UserDetailResource
+    {
+        $user = $this->users->storeImage($user, $request->file('image'), $request->user());
+
+        return new UserDetailResource($this->loadDetail($user));
+    }
+
+    public function destroyImage(Request $request, User $user): UserDetailResource
+    {
+        $user = $this->users->deleteImage($user, $request->user());
+
+        return new UserDetailResource($this->loadDetail($user));
     }
 
     public function updateConfig(UserConfigRequest $request, User $user): UserDetailResource

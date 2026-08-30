@@ -9,7 +9,6 @@ use App\Models\Event;
 use App\Models\State;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DetailEndpointsTest extends TestCase
@@ -137,7 +136,8 @@ class DetailEndpointsTest extends TestCase
             ->assertJsonPath('data.notes', 'Internal follow-up.')
             ->assertJsonPath('data.language', 'English')
             ->assertJsonPath('data.job_title', 'Sales Director')
-            ->assertJsonPath('data.image_profile', Storage::disk('public')->url('profile-images/alice.jpg'))
+            ->assertJsonPath('data.image_profile', 'profile-images/alice.jpg')
+            ->assertJsonPath('data.deleted_at', null)
             ->assertJsonMissingPath('data.password')
             ->assertJsonMissingPath('data.remember_token')
             ->assertJsonCount(1, 'data.address')

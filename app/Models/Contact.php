@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
-use Illuminate\Support\Facades\Storage;
 
 class Contact extends Model
 {
@@ -315,15 +314,6 @@ class Contact extends Model
     private function escapeLike(string $value): string
     {
         return addcslashes($value, '%_\\');
-    }
-
-    public function imageProfileUrl(): ?string
-    {
-        if (! $this->image_profile) {
-            return null;
-        }
-
-        return Storage::disk('public')->url($this->image_profile);
     }
 
     public function user(): BelongsTo

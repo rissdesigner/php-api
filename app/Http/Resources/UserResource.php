@@ -23,7 +23,7 @@ class UserResource extends JsonResource
             'light_mode' => $this->light_mode,
             'notes' => $this->notes,
             'language' => $this->language?->value,
-            'image_profile' => $this->imageProfileUrl(),
+            'image_profile' => $this->image_profile,
         ];
     }
 }

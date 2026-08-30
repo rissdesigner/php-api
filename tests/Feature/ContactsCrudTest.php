@@ -369,7 +369,7 @@ class ContactsCrudTest extends TestCase
     private function addressPayload(State $state, string $city = 'Austin'): array
     {
         return [
-            'type' => 'business',
+            'type' => 'work',
             'line_1' => '1 Main St',
             'city' => $city,
             'zip_code' => '78701',

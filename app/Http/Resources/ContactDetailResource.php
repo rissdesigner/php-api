@@ -28,7 +28,7 @@ class ContactDetailResource extends JsonResource
             'country_id' => $this->country_id,
             'contact_business_id' => $this->contact_business_id,
             'contact_status_id' => $this->contact_status_id,
-            'image_profile' => $this->imageProfileUrl(),
+            'image_profile' => $this->image_profile,
             'notes' => $this->notes,
             'language' => $this->language?->value,
             'contact_method' => $this->contact_method?->value,

@@ -25,10 +25,11 @@ class UserDetailResource extends JsonResource
             'light_mode' => $this->light_mode,
             'notes' => $this->notes,
             'language' => $this->language?->value,
-            'image_profile' => $this->imageProfileUrl(),
+            'image_profile' => $this->image_profile,
             'updated_by' => $this->updated_by,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
+            'deleted_at' => $this->deleted_at,
             'address' => $this->address
                 ? AddressResource::collection(collect([$this->address]))
                 : [],

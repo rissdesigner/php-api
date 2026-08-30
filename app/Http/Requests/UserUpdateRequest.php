@@ -36,7 +36,6 @@ class UserUpdateRequest extends FormRequest
             'notes' => ['sometimes', 'nullable', 'string'],
             'light_mode' => ['sometimes', 'boolean'],
             'language' => ['sometimes', Rule::enum(Language::class)],
-            'image_profile' => ['sometimes', 'nullable', 'string', 'max:255'],
             'profile_ids' => ['sometimes', 'array'],
             'profile_ids.*' => ['integer', Rule::exists(Profile::class, 'id')],
             'permission_ids' => ['sometimes', 'array'],

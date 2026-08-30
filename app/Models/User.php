@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -211,15 +210,6 @@ class User extends Authenticatable
     private function escapeLike(string $value): string
     {
         return addcslashes($value, '%_\\');
-    }
-
-    public function imageProfileUrl(): ?string
-    {
-        if (! $this->image_profile) {
-            return null;
-        }
-
-        return Storage::disk('public')->url($this->image_profile);
     }
 
     public function address(): BelongsTo

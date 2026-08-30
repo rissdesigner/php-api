@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\AddressType;
 use App\Models\Address;
 use App\Models\State;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -16,7 +17,7 @@ class AddressFactory extends Factory
         $state = State::query()->inRandomOrder()->first() ?? State::factory()->create();
 
         return [
-            'type' => fake()->randomElement(['home', 'business']),
+            'type' => fake()->randomElement(AddressType::cases())->value,
             'line_1' => fake()->streetAddress(),
             'line_2' => fake()->optional()->secondaryAddress(),
             'neighborhood' => fake()->optional()->streetName(),

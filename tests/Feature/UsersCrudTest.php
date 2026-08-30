@@ -23,6 +23,8 @@ class UsersCrudTest extends TestCase
         $this->postJson('/api/user', [])->assertUnauthorized();
         $this->putJson("/api/user/{$user->id}", [])->assertUnauthorized();
         $this->deleteJson("/api/user/{$user->id}")->assertUnauthorized();
+        $this->postJson("/api/user/{$user->id}/image")->assertUnauthorized();
+        $this->deleteJson("/api/user/{$user->id}/image")->assertUnauthorized();
     }
 
     public function test_it_creates_a_user_with_address_and_access(): void
@@ -103,6 +105,20 @@ class UsersCrudTest extends TestCase
         $this->assertTrue(Hash::check('test', $user->fresh()->password));
     }
 
+    public function test_it_rejects_invalid_address_type(): void
+    {
+        $actor = User::factory()->create();
+        $state = State::factory()->create();
+
+        $this->actingAsApi($actor)
+            ->postJson('/api/user', [
+                ...$this->userPayload(),
+                'address' => [...$this->addressPayload($state), 'type' => 'business'],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['address.type']);
+    }
+
     public function test_password_is_optional_on_update(): void
     {
         $actor = User::factory()->create();
@@ -174,6 +190,42 @@ class UsersCrudTest extends TestCase
         $this->actingAsApi($actor)
             ->getJson("/api/user/{$user->id}")
             ->assertNotFound();
+    }
+
+    public function test_changing_email_clears_email_verified_at(): void
+    {
+        $actor = User::factory()->create();
+        $user = User::factory()->create([
+            'email' => 'old@example.com',
+            'email_verified_at' => now(),
+        ]);
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/user/{$user->id}", ['email' => 'new@example.com'])
+            ->assertOk()
+            ->assertJsonPath('data.email', 'new@example.com')
+            ->assertJsonPath('data.email_verified_at', null);
+
+        $this->assertNull($user->fresh()->email_verified_at);
+    }
+
+    public function test_same_email_keeps_email_verified_at(): void
+    {
+        $actor = User::factory()->create();
+        $user = User::factory()->create([
+            'email' => 'same@example.com',
+            'email_verified_at' => now()->subDay(),
+        ]);
+        $verifiedAt = $user->email_verified_at;
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/user/{$user->id}", [
+                'email' => 'same@example.com',
+                'name' => 'Still Same',
+            ])
+            ->assertOk();
+
+        $this->assertEquals($verifiedAt, $user->fresh()->email_verified_at);
     }
 
     /**

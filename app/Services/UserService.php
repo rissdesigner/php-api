@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\Address;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class UserService
@@ -28,7 +30,15 @@ class UserService
     public function update(User $user, array $data, User $actor): User
     {
         return DB::transaction(function () use ($user, $data, $actor): User {
-            $user->fill($this->attributes($data, $actor, creating: false));
+            $emailChanged = array_key_exists('email', $data) && $data['email'] !== $user->email;
+            $attributes = $this->attributes($data, $actor, creating: false);
+
+            $user->fill($attributes);
+
+            if ($emailChanged) {
+                $user->email_verified_at = null;
+            }
+
             $user->save();
             $this->syncAccess($user, $data);
 
@@ -36,11 +46,53 @@ class UserService
         });
     }
 
+    public function storeImage(User $user, UploadedFile $file, User $actor): User
+    {
+        $path = sprintf(
+            'users/%d/%s_image.%s',
+            $user->id,
+            now()->format('Y-m-d'),
+            $file->guessExtension() ?: $file->extension()
+        );
+
+        $this->deleteStoredImage($user);
+        Storage::disk('public')->putFileAs(dirname($path), $file, basename($path));
+
+        $user->update([
+            'image_profile' => $path,
+            'updated_by' => $actor->id,
+        ]);
+
+        return $user;
+    }
+
+    public function deleteImage(User $user, User $actor): User
+    {
+        $this->deleteStoredImage($user);
+
+        $user->update([
+            'image_profile' => null,
+            'updated_by' => $actor->id,
+        ]);
+
+        return $user;
+    }
+
     public function destroy(User $user, User $actor): void
     {
+        $this->deleteStoredImage($user);
+        Storage::disk('public')->deleteDirectory('users/'.$user->id);
+
         $user->update(['updated_by' => $actor->id]);
         $user->tokens()->delete();
         $user->delete();
+    }
+
+    private function deleteStoredImage(User $user): void
+    {
+        if ($user->image_profile) {
+            Storage::disk('public')->delete($user->image_profile);
+        }
     }
 
     /**
@@ -50,7 +102,7 @@ class UserService
     private function attributes(array $data, User $actor, bool $creating): array
     {
         $attributes = ['updated_by' => $actor->id];
-        $fields = ['name', 'login', 'role', 'email', 'password', 'job_title', 'notes', 'light_mode', 'language', 'image_profile'];
+        $fields = ['name', 'login', 'role', 'email', 'password', 'job_title', 'notes', 'light_mode', 'language'];
 
         foreach ($fields as $field) {
             if (array_key_exists($field, $data)) {

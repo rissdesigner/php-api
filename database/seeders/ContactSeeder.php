@@ -104,7 +104,7 @@ class ContactSeeder extends Seeder
      */
     private function attachAddresses(Contact $contact, Collection $users, Collection $countries, Collection $states): void
     {
-        $types = collect(['home', 'business'])->shuffle()->take(fake()->numberBetween(1, 2));
+        $types = collect(['home', 'work', 'other'])->shuffle()->take(fake()->numberBetween(1, 2));
 
         foreach ($types as $index => $type) {
             $country = $countries->random();
