@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\ContactMethod;
+use App\Enums\EventType;
 use App\Enums\Language;
 use App\Models\Contact;
 use App\Models\ContactBusiness;
@@ -44,7 +45,6 @@ trait ContactPayloadRules
             'country_id' => [$presence, 'integer', Rule::exists(Country::class, 'id')],
             'contact_business_id' => [$presence, 'integer', Rule::exists(ContactBusiness::class, 'id')],
             'contact_status_id' => ['sometimes', 'integer', Rule::exists(ContactStatus::class, 'id')],
-            'image_profile' => ['sometimes', 'nullable', 'string', 'max:255'],
             'notes' => ['sometimes', 'nullable', 'string'],
             'language' => ['sometimes', Rule::enum(Language::class)],
             'contact_method' => [$presence, Rule::enum(ContactMethod::class)],
@@ -109,7 +109,7 @@ trait ContactPayloadRules
             'events' => ['sometimes', 'array'],
             'events.*.id' => ['sometimes', 'integer', Rule::exists(Event::class, 'id')],
             'events.*.name' => ['required', 'string', 'max:255'],
-            'events.*.type' => ['required', 'string', 'max:255'],
+            'events.*.type' => ['required', Rule::enum(EventType::class)],
             'events.*.description' => ['sometimes', 'nullable', 'string'],
             'events.*.start_at' => ['required', 'date'],
             'events.*.end_at' => ['sometimes', 'nullable', 'date', 'after_or_equal:events.*.start_at'],
@@ -120,6 +120,28 @@ trait ContactPayloadRules
             'events.*.user_id' => ['sometimes', 'integer', Rule::exists(User::class, 'id')],
             'events.*.confirmed' => ['sometimes', 'boolean'],
             'events.*.attended' => ['sometimes', 'boolean'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function relatedContactFieldRules(): array
+    {
+        $contact = $this->routeContact();
+
+        return [
+            'contacts' => ['sometimes', 'array'],
+            'contacts.*.id' => [
+                'sometimes',
+                'integer',
+                Rule::exists(Contact::class, 'id'),
+                Rule::notIn($contact ? [$contact->id] : []),
+            ],
+            'contacts.*.name' => ['required_without:contacts.*.id', 'string', 'max:255'],
+            'contacts.*.type' => ['required_without:contacts.*.id', Rule::in(['company', 'person'])],
+            'contacts.*.email' => ['sometimes', 'nullable', 'email', 'max:255'],
+            'contacts.*.job_title' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];
     }
 

@@ -31,7 +31,6 @@ class UserUpdateRequest extends FormRequest
             'login' => ['sometimes', 'string', 'max:20', Rule::unique('users', 'login')->ignore($userId)],
             'role' => ['sometimes', 'string', 'max:255'],
             'email' => ['sometimes', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
-            'password' => ['sometimes', 'string', 'min:8'],
             'job_title' => ['sometimes', 'nullable', 'string', 'max:100'],
             'notes' => ['sometimes', 'nullable', 'string'],
             'light_mode' => ['sometimes', 'boolean'],

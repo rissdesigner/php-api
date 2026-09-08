@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UserConfigRequest;
 use App\Http\Requests\UserImageStoreRequest;
 use App\Http\Requests\UserIndexRequest;
+use App\Http\Requests\UserPasswordUpdateRequest;
 use App\Http\Requests\UserStoreRequest;
 use App\Http\Requests\UserUpdateRequest;
 use App\Http\Resources\UserDetailResource;
@@ -84,6 +85,13 @@ class UserController extends Controller
     public function updateConfig(UserConfigRequest $request, User $user): UserDetailResource
     {
         $user->update($request->safe()->only(UserConfigRequest::ALLOWED));
+
+        return new UserDetailResource($this->loadDetail($user));
+    }
+
+    public function updatePassword(UserPasswordUpdateRequest $request, User $user): UserDetailResource
+    {
+        $user = $this->users->updatePassword($user, $request->validated('new_password'), $request->user());
 
         return new UserDetailResource($this->loadDetail($user));
     }

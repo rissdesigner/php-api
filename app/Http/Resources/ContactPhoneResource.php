@@ -23,6 +23,12 @@ class ContactPhoneResource extends JsonResource
             'updated_by' => $this->updated_by,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
+            'country' => $this->whenLoaded('country', fn () => [
+                'id' => $this->country->id,
+                'name' => $this->country->name,
+                'code' => $this->country->code,
+                'calling_code' => $this->country->calling_code,
+            ]),
         ];
     }
 }

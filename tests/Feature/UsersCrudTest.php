@@ -25,6 +25,7 @@ class UsersCrudTest extends TestCase
         $this->deleteJson("/api/user/{$user->id}")->assertUnauthorized();
         $this->postJson("/api/user/{$user->id}/image")->assertUnauthorized();
         $this->deleteJson("/api/user/{$user->id}/image")->assertUnauthorized();
+        $this->putJson("/api/user/{$user->id}/password")->assertUnauthorized();
     }
 
     public function test_it_creates_a_user_with_address_and_access(): void
@@ -119,7 +120,7 @@ class UsersCrudTest extends TestCase
             ->assertJsonValidationErrors(['address.type']);
     }
 
-    public function test_password_is_optional_on_update(): void
+    public function test_password_cannot_be_changed_via_user_update(): void
     {
         $actor = User::factory()->create();
         $user = User::factory()->create();
@@ -128,7 +129,7 @@ class UsersCrudTest extends TestCase
             ->putJson("/api/user/{$user->id}", ['password' => 'newpass12'])
             ->assertOk();
 
-        $this->assertTrue(Hash::check('newpass12', $user->fresh()->password));
+        $this->assertTrue(Hash::check('test', $user->fresh()->password));
     }
 
     public function test_address_null_unlinks_the_user_address(): void

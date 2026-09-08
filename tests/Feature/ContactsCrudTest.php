@@ -22,6 +22,8 @@ class ContactsCrudTest extends TestCase
         $this->postJson('/api/contact', [])->assertUnauthorized();
         $this->putJson("/api/contact/{$contact->id}", [])->assertUnauthorized();
         $this->deleteJson("/api/contact/{$contact->id}")->assertUnauthorized();
+        $this->postJson("/api/contact/{$contact->id}/image")->assertUnauthorized();
+        $this->deleteJson("/api/contact/{$contact->id}/image")->assertUnauthorized();
     }
 
     public function test_it_creates_a_contact_with_nested_relations(): void
@@ -329,6 +331,113 @@ class ContactsCrudTest extends TestCase
             ->assertJsonPath('data.phones.1.main', false)
             ->assertJsonPath('data.addresses.0.main', true)
             ->assertJsonPath('data.addresses.1.main', false);
+    }
+
+    public function test_it_links_and_creates_related_contacts(): void
+    {
+        $actor = User::factory()->create();
+        $existing = Contact::factory()->person()->create(['user_id' => $actor->id, 'name' => 'Pat']);
+
+        $response = $this->actingAsApi($actor)->postJson('/api/contact', [
+            ...$this->requiredContactPayload('company'),
+            'name' => 'Acme',
+            'contacts' => [
+                ['id' => $existing->id],
+                ['name' => 'Ada', 'type' => 'person', 'email' => 'ada@acme.com', 'job_title' => 'Engineer'],
+            ],
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonCount(2, 'data.contacts');
+
+        $companyId = $response->json('data.id');
+        $names = collect($response->json('data.contacts'))->pluck('name')->sort()->values();
+
+        $this->assertSame(['Ada', 'Pat'], $names->all());
+        $this->assertSame($companyId, $existing->fresh()->company_id);
+
+        $created = Contact::query()->where('name', 'Ada')->first();
+        $this->assertNotNull($created);
+        $this->assertSame($companyId, $created->company_id);
+        $this->assertSame('ada@acme.com', $created->email);
+        $this->assertSame(Contact::query()->find($companyId)->country_id, $created->country_id);
+    }
+
+    public function test_omitted_related_contacts_are_unlinked_not_deleted(): void
+    {
+        $actor = User::factory()->create();
+        $company = Contact::factory()->company()->create(['user_id' => $actor->id]);
+        $kept = Contact::factory()->person()->create([
+            'user_id' => $actor->id,
+            'company_id' => $company->id,
+            'name' => 'Keep',
+        ]);
+        $dropped = Contact::factory()->person()->create([
+            'user_id' => $actor->id,
+            'company_id' => $company->id,
+            'name' => 'Drop',
+        ]);
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$company->id}", [
+                'contacts' => [['id' => $kept->id]],
+            ])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.contacts')
+            ->assertJsonPath('data.contacts.0.id', $kept->id);
+
+        $this->assertSame($company->id, $kept->fresh()->company_id);
+        $this->assertNull($dropped->fresh()->company_id);
+        $this->assertNotSoftDeleted($dropped);
+    }
+
+    public function test_empty_related_contacts_unlinks_all(): void
+    {
+        $actor = User::factory()->create();
+        $company = Contact::factory()->company()->create(['user_id' => $actor->id]);
+        $child = Contact::factory()->person()->create([
+            'user_id' => $actor->id,
+            'company_id' => $company->id,
+        ]);
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$company->id}", ['contacts' => []])
+            ->assertOk()
+            ->assertJsonPath('data.contacts', []);
+
+        $this->assertNull($child->fresh()->company_id);
+        $this->assertNotSoftDeleted($child);
+    }
+
+    public function test_omitting_contacts_key_does_not_unlink_children(): void
+    {
+        $actor = User::factory()->create();
+        $company = Contact::factory()->company()->create(['user_id' => $actor->id, 'name' => 'Acme']);
+        $child = Contact::factory()->person()->create([
+            'user_id' => $actor->id,
+            'company_id' => $company->id,
+        ]);
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$company->id}", ['name' => 'Acme Updated'])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.contacts');
+
+        $this->assertSame($company->id, $child->fresh()->company_id);
+    }
+
+    public function test_it_rejects_invalid_event_type(): void
+    {
+        $actor = User::factory()->create();
+
+        $this->actingAsApi($actor)
+            ->postJson('/api/contact', [
+                ...$this->requiredContactPayload('company'),
+                'name' => 'Acme',
+                'events' => [[...$this->eventPayload(), 'type' => 'webinar']],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['events.0.type']);
     }
 
     /**

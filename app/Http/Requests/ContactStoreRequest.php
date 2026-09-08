@@ -25,6 +25,7 @@ class ContactStoreRequest extends FormRequest
             ['addresses' => ['sometimes', 'array']],
             $this->addressFieldRules('addresses.*'),
             $this->eventFieldRules(),
+            $this->relatedContactFieldRules(),
         );
     }
 

@@ -78,6 +78,16 @@ class UserService
         return $user;
     }
 
+    public function updatePassword(User $user, string $password, User $actor): User
+    {
+        $user->update([
+            'password' => $password,
+            'updated_by' => $actor->id,
+        ]);
+
+        return $user;
+    }
+
     public function destroy(User $user, User $actor): void
     {
         $this->deleteStoredImage($user);

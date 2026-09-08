@@ -2,15 +2,19 @@
 
 namespace App\Services;
 
+use App\Enums\Language;
 use App\Models\Address;
 use App\Models\Contact;
 use App\Models\ContactAddress;
+use App\Models\ContactBusiness;
 use App\Models\ContactEvent;
 use App\Models\ContactPhone;
 use App\Models\ContactStatus;
 use App\Models\Event;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class ContactService
@@ -42,14 +46,56 @@ class ContactService
         });
     }
 
+    public function storeImage(Contact $contact, UploadedFile $file, User $actor): Contact
+    {
+        $path = sprintf(
+            'contacts/%d/%s_image.%s',
+            $contact->id,
+            now()->format('Y-m-d'),
+            $file->guessExtension() ?: $file->extension()
+        );
+
+        $this->deleteStoredImage($contact);
+        Storage::disk('public')->putFileAs(dirname($path), $file, basename($path));
+
+        $contact->update([
+            'image_profile' => $path,
+            'updated_by' => $actor->id,
+        ]);
+
+        return $contact;
+    }
+
+    public function deleteImage(Contact $contact, User $actor): Contact
+    {
+        $this->deleteStoredImage($contact);
+
+        $contact->update([
+            'image_profile' => null,
+            'updated_by' => $actor->id,
+        ]);
+
+        return $contact;
+    }
+
     public function destroy(Contact $contact, User $actor): void
     {
+        $this->deleteStoredImage($contact);
+        Storage::disk('public')->deleteDirectory('contacts/'.$contact->id);
+
         DB::transaction(function () use ($contact, $actor): void {
             $contact->update(['updated_by' => $actor->id]);
             $this->softDeletePhones($contact, $actor);
             $this->softDeletePivots($contact);
             $contact->delete();
         });
+    }
+
+    private function deleteStoredImage(Contact $contact): void
+    {
+        if ($contact->image_profile) {
+            Storage::disk('public')->delete($contact->image_profile);
+        }
     }
 
     /**
@@ -62,7 +108,7 @@ class ContactService
         $fields = [
             'name', 'type', 'email', 'job_title', 'tax_id', 'description', 'client_at',
             'company_id', 'country_id', 'contact_business_id', 'contact_status_id',
-            'image_profile', 'notes', 'language', 'contact_method',
+            'notes', 'language', 'contact_method',
         ];
 
         foreach ($fields as $field) {
@@ -98,6 +144,88 @@ class ContactService
         if (array_key_exists('events', $data)) {
             $this->syncEvents($contact, $data['events'], $actor);
         }
+
+        if (array_key_exists('contacts', $data)) {
+            $this->syncRelatedContacts($contact, $data['contacts'], $actor);
+        }
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $contacts
+     */
+    private function syncRelatedContacts(Contact $contact, array $contacts, User $actor): void
+    {
+        $keepIds = [];
+
+        foreach ($contacts as $index => $payload) {
+            $keepIds[] = isset($payload['id'])
+                ? $this->linkRelatedContact($contact, $payload, $index, $actor)
+                : $this->createRelatedContact($contact, $payload, $index, $actor);
+        }
+
+        $query = $contact->contacts();
+
+        if ($keepIds !== []) {
+            $query->whereNotIn('id', $keepIds);
+        }
+
+        $query->update([
+            'company_id' => null,
+            'updated_by' => $actor->id,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function linkRelatedContact(Contact $contact, array $payload, int $index, User $actor): int
+    {
+        $related = Contact::query()->find($payload['id']);
+
+        if (! $related || $related->id === $contact->id) {
+            throw ValidationException::withMessages([
+                "contacts.{$index}.id" => __('validation.exists', ['attribute' => "contacts.{$index}.id"]),
+            ]);
+        }
+
+        $related->update([
+            'company_id' => $contact->id,
+            'updated_by' => $actor->id,
+        ]);
+
+        return $related->id;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function createRelatedContact(Contact $contact, array $payload, int $index, User $actor): int
+    {
+        $businessId = ContactBusiness::query()
+            ->where('country_id', $contact->country_id)
+            ->where('type', $payload['type'])
+            ->value('id');
+
+        if (! $businessId) {
+            throw ValidationException::withMessages([
+                "contacts.{$index}.type" => __('validation.exists', ['attribute' => "contacts.{$index}.type"]),
+            ]);
+        }
+
+        return Contact::query()->create([
+            'name' => $payload['name'],
+            'type' => $payload['type'],
+            'email' => $payload['email'] ?? null,
+            'job_title' => $payload['job_title'] ?? null,
+            'company_id' => $contact->id,
+            'country_id' => $contact->country_id,
+            'language' => $contact->language ?? Language::English,
+            'contact_method' => $contact->contact_method,
+            'user_id' => $contact->user_id,
+            'contact_status_id' => ContactStatus::query()->where('code', 'new')->value('id'),
+            'contact_business_id' => $businessId,
+            'updated_by' => $actor->id,
+        ])->id;
     }
 
     /**

@@ -21,6 +21,8 @@ class DatabaseSeeder extends Seeder
             ContactBusinessSeeder::class,
             UserSeeder::class,
             ContactSeeder::class,
+            ContactLogSeeder::class,
+            UserLogSeeder::class,
         ]);
     }
 }

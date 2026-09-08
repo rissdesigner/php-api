@@ -4,5 +4,8 @@
     "Email is not verified.": "El correo no está verificado.",
     "Invalid credentials.": "Credenciales inválidas.",
     "At least one configuration attribute is required.": "Se requiere al menos un atributo de configuración.",
-    "Deleted.": "Eliminado."
+    "Deleted.": "Eliminado.",
+    "The current password is incorrect.": "La contraseña actual es incorrecta.",
+    "The selected parent is invalid.": "El padre seleccionado no es válido.",
+    "Forbidden.": "Prohibido."
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ContactImageStoreRequest;
 use App\Http\Requests\ContactIndexRequest;
 use App\Http\Requests\ContactStoreRequest;
 use App\Http\Requests\ContactUpdateRequest;
@@ -55,13 +56,27 @@ class ContactController extends Controller
         return response()->json(['message' => __('Deleted.')]);
     }
 
+    public function storeImage(ContactImageStoreRequest $request, Contact $contact): ContactDetailResource
+    {
+        $contact = $this->contacts->storeImage($contact, $request->file('image'), $request->user());
+
+        return new ContactDetailResource($this->loadDetail($contact));
+    }
+
+    public function destroyImage(Request $request, Contact $contact): ContactDetailResource
+    {
+        $contact = $this->contacts->deleteImage($contact, $request->user());
+
+        return new ContactDetailResource($this->loadDetail($contact));
+    }
+
     private function loadDetail(Contact $contact): Contact
     {
         $contact->load([
             'user:id,name,login',
             'business',
             'status',
-            'phones',
+            'phones.country',
             'addresses.country',
             'addresses.state',
             'contacts',

@@ -241,4 +241,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Event::class);
     }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(UserLog::class);
+    }
 }

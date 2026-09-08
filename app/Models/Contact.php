@@ -385,4 +385,9 @@ class Contact extends Model
             ->withPivot(['confirmed', 'attended'])
             ->wherePivotNull('deleted_at');
     }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(ContactLog::class);
+    }
 }

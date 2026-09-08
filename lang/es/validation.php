@@ -22,6 +22,12 @@ return [
     ],
     'regex' => 'El formato del campo :attribute es inválido.',
     'required' => 'El campo :attribute es obligatorio.',
+    'same' => 'El campo :attribute y :other deben coincidir.',
     'string' => 'El campo :attribute debe ser una cadena de caracteres.',
+    'password' => [
+        'mixed' => 'El campo :attribute debe contener al menos una letra mayúscula y una minúscula.',
+        'numbers' => 'El campo :attribute debe contener al menos un número.',
+        'uncompromised' => 'El campo :attribute aparece en una filtración de datos. Elige una diferente.',
+    ],
 
 ];

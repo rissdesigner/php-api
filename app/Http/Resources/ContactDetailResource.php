@@ -35,6 +35,7 @@ class ContactDetailResource extends JsonResource
             'updated_by' => $this->updated_by,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
+            'deleted_at' => $this->deleted_at,
             'business' => new ContactBusinessResource($this->whenLoaded('business')),
             'status' => new ContactStatusResource($this->whenLoaded('status')),
             'phones' => ContactPhoneResource::collection($this->whenLoaded('phones')),
