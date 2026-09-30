@@ -20,7 +20,7 @@ trait ContactLogPayloadRules
             'name' => [$presence, 'string', 'max:300'],
             'type' => [$presence, Rule::enum(LogVisibility::class)],
             'priority' => [$presence, Rule::enum(LogPriority::class)],
-            'rate' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:5'],
+            'score' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:5'],
             'description' => ['sometimes', 'nullable', 'string'],
             'comment' => ['sometimes', 'nullable', 'string'],
         ];

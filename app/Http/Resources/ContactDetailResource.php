@@ -27,7 +27,8 @@ class ContactDetailResource extends JsonResource
             'company_id' => $this->company_id,
             'country_id' => $this->country_id,
             'contact_business_id' => $this->contact_business_id,
-            'contact_status_id' => $this->contact_status_id,
+            'status_id' => $this->status_id,
+            'score' => $this->score,
             'image_profile' => $this->image_profile,
             'notes' => $this->notes,
             'language' => $this->language?->value,
@@ -37,11 +38,12 @@ class ContactDetailResource extends JsonResource
             'updated_at' => $this->updated_at,
             'deleted_at' => $this->deleted_at,
             'business' => new ContactBusinessResource($this->whenLoaded('business')),
-            'status' => new ContactStatusResource($this->whenLoaded('status')),
+            'status' => new StatusResource($this->whenLoaded('status')),
             'phones' => ContactPhoneResource::collection($this->whenLoaded('phones')),
             'addresses' => AddressResource::collection($this->whenLoaded('addresses')),
             'contacts' => ContactRelatedResource::collection($this->whenLoaded('contacts')),
             'events' => EventResource::collection($this->whenLoaded('events')),
+            'tags' => TagResource::collection($this->whenLoaded('tags')),
         ];
     }
 }

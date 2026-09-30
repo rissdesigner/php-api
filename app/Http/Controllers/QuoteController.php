@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\QuoteIndexRequest;
+use App\Http\Requests\QuoteStoreRequest;
+use App\Http\Requests\QuoteUpdateRequest;
+use App\Http\Resources\QuoteDetailResource;
+use App\Http\Resources\QuoteListResource;
+use App\Models\Quote;
+use App\Services\QuoteService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+
+class QuoteController extends Controller
+{
+    public function __construct(private QuoteService $quotes) {}
+
+    public function index(QuoteIndexRequest $request): AnonymousResourceCollection
+    {
+        return QuoteListResource::collection(
+            Quote::query()
+                ->with([
+                    'sale:id,slug',
+                    'contact:id,name',
+                    'status',
+                    'currency',
+                    'parentQuote:id,slug',
+                    'createdBy:id,name,login',
+                ])
+                ->applyFilters($request->filters())
+                ->applySort($request->sortColumn(), $request->sortDirection())
+                ->paginate($request->perPage(), ['*'], 'page', $request->page())
+        );
+    }
+
+    public function show(Quote $quote): QuoteDetailResource
+    {
+        return new QuoteDetailResource($this->loadDetail($quote));
+    }
+
+    public function store(QuoteStoreRequest $request): JsonResponse
+    {
+        $quote = $this->quotes->create($request->validated(), $request->user());
+
+        return (new QuoteDetailResource($this->loadDetail($quote)))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    public function update(QuoteUpdateRequest $request, Quote $quote): QuoteDetailResource
+    {
+        $quote = $this->quotes->update($quote, $request->validated());
+
+        return new QuoteDetailResource($this->loadDetail($quote));
+    }
+
+    public function destroy(Request $request, Quote $quote): JsonResponse
+    {
+        $this->quotes->destroy($quote);
+
+        return response()->json(['message' => __('Deleted.')]);
+    }
+
+    public function cloneQuote(Request $request, Quote $quote): JsonResponse
+    {
+        $copy = $this->quotes->cloneQuote($quote, $request->user());
+
+        return (new QuoteDetailResource($this->loadDetail($copy)))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    private function loadDetail(Quote $quote): Quote
+    {
+        $quote->load([
+            'sale:id,slug',
+            'sale.opportunity.sale:id,slug',
+            'sale.opportunity.contact:id,name',
+            'sale.opportunity.user:id,name,login',
+            'sale.opportunity.status',
+            'sale.opportunity.currency',
+            'contact',
+            'status',
+            'currency',
+            'parentQuote.sale:id,slug',
+            'createdBy:id,name,login',
+            'items.product',
+            'items.taxes.tax',
+            'invoices:id,slug,quote_id',
+        ]);
+
+        return $quote;
+    }
+}

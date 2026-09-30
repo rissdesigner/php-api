@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ContactImageStoreRequest;
 use App\Http\Requests\ContactIndexRequest;
+use App\Http\Requests\ContactStatusUpdateRequest;
 use App\Http\Requests\ContactStoreRequest;
 use App\Http\Requests\ContactUpdateRequest;
 use App\Http\Resources\ContactDetailResource;
@@ -70,6 +71,17 @@ class ContactController extends Controller
         return new ContactDetailResource($this->loadDetail($contact));
     }
 
+    public function updateStatus(ContactStatusUpdateRequest $request, Contact $contact): ContactDetailResource
+    {
+        $contact = $this->contacts->updateStatus(
+            $contact,
+            $request->validated('status_id'),
+            $request->user()
+        );
+
+        return new ContactDetailResource($this->loadDetail($contact));
+    }
+
     private function loadDetail(Contact $contact): Contact
     {
         $contact->load([
@@ -81,6 +93,7 @@ class ContactController extends Controller
             'addresses.state',
             'contacts',
             'events',
+            'tags',
         ]);
 
         return $contact;
@@ -97,6 +110,7 @@ class ContactController extends Controller
                 'mainPhone.country',
                 'mainAddress.country',
                 'mainAddress.state',
+                'primaryContact' => fn ($query) => $query->select('contacts.id', 'contacts.name', 'contacts.company_id'),
             ])
             ->withCount([
                 'addresses',

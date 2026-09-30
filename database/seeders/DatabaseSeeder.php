@@ -17,12 +17,13 @@ class DatabaseSeeder extends Seeder
         $this->call([
             CountrySeeder::class,
             StateSeeder::class,
-            ContactStatusSeeder::class,
+            StatusSeeder::class,
             ContactBusinessSeeder::class,
             UserSeeder::class,
             ContactSeeder::class,
             ContactLogSeeder::class,
             UserLogSeeder::class,
+            CrmDemoSeeder::class,
         ]);
     }
 }

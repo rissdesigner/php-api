@@ -232,6 +232,33 @@ class User extends Authenticatable
         return $this->belongsToMany(Permission::class);
     }
 
+    public function hasPermission(string $slug): bool
+    {
+        if ($this->permissions()->where('permissions.slug', $slug)->exists()) {
+            return true;
+        }
+
+        return $this->profiles()
+            ->whereHas('permissions', fn ($query) => $query->where('permissions.slug', $slug))
+            ->exists();
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function effectivePermissionSlugs(): array
+    {
+        $this->loadMissing(['permissions', 'profiles.permissions']);
+
+        return $this->permissions
+            ->pluck('slug')
+            ->merge($this->profiles->flatMap(fn (Profile $profile) => $profile->permissions->pluck('slug')))
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+    }
+
     public function contacts(): HasMany
     {
         return $this->hasMany(Contact::class);

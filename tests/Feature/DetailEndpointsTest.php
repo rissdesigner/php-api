@@ -23,7 +23,7 @@ class DetailEndpointsTest extends TestCase
 
     public function test_detail_routes_return_not_found_for_missing_ids(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
         $token = $user->createToken('api')->plainTextToken;
 
         $this->withToken($token)->getJson('/api/contact/999')->assertNotFound();
@@ -32,7 +32,7 @@ class DetailEndpointsTest extends TestCase
 
     public function test_contact_detail_returns_relations_as_arrays(): void
     {
-        $user = User::factory()->create(['login' => 'owner', 'name' => 'Owner']);
+        $user = User::factory()->create(['login' => 'owner', 'name' => 'Owner', 'role' => 'admin']);
         $company = Contact::factory()->company()->create([
             'user_id' => $user->id,
             'name' => 'Acme Inc',
@@ -97,7 +97,7 @@ class DetailEndpointsTest extends TestCase
 
     public function test_contact_detail_returns_empty_relation_arrays(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create(['user_id' => $user->id]);
 
         $this->withToken($user->createToken('api')->plainTextToken)
@@ -127,6 +127,7 @@ class DetailEndpointsTest extends TestCase
             'language' => 'English',
             'job_title' => 'Sales Director',
             'image_profile' => 'profile-images/alice.jpg',
+            'role' => 'admin',
         ]);
 
         $response = $this->withToken($user->createToken('api')->plainTextToken)
@@ -153,7 +154,7 @@ class DetailEndpointsTest extends TestCase
 
     public function test_user_detail_returns_empty_address_array_when_none(): void
     {
-        $user = User::factory()->create(['address_id' => null]);
+        $user = User::factory()->create(['address_id' => null, 'role' => 'admin']);
 
         $this->withToken($user->createToken('api')->plainTextToken)
             ->getJson("/api/user/{$user->id}")

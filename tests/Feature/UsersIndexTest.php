@@ -15,7 +15,7 @@ class UsersIndexTest extends TestCase
 
     public function test_users_default_to_id_ascending_and_twenty_per_page(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         User::factory()->count(20)->create();
 
         $response = $this->withToken($auth->createToken('api')->plainTextToken)
@@ -37,6 +37,7 @@ class UsersIndexTest extends TestCase
     public function test_users_can_be_sorted_by_login_ascending_and_descending(): void
     {
         $auth = User::factory()->create(['login' => 'zzz_auth']);
+        $this->grantPermission($auth, 'GET_USERS');
         User::factory()->create(['login' => 'bravo']);
         User::factory()->create(['login' => 'alpha']);
         $token = $auth->createToken('api')->plainTextToken;
@@ -54,6 +55,7 @@ class UsersIndexTest extends TestCase
     public function test_users_reject_disallowed_sort_columns(): void
     {
         $user = User::factory()->create();
+        $this->grantPermission($user, 'GET_USERS');
         $token = $user->createToken('api')->plainTextToken;
 
         $this->withToken($token)->getJson('/api/users?sort=password')->assertUnprocessable();
@@ -64,6 +66,7 @@ class UsersIndexTest extends TestCase
     public function test_users_filter_login_is_exact_and_supports_csv(): void
     {
         $auth = User::factory()->create(['login' => 'authuser']);
+        $this->grantPermission($auth, 'GET_USERS');
         User::factory()->create(['login' => 'admin']);
         User::factory()->create(['login' => 'user1']);
         User::factory()->create(['login' => 'bsmith']);
@@ -82,6 +85,7 @@ class UsersIndexTest extends TestCase
     public function test_users_filter_role_is_exact_and_supports_csv(): void
     {
         $auth = User::factory()->create(['login' => 'authuser', 'role' => 'user']);
+        $this->grantPermission($auth, 'GET_USERS');
         User::factory()->create(['login' => 'admin', 'role' => 'admin']);
         User::factory()->create(['login' => 'regular', 'role' => 'user']);
         $token = $auth->createToken('api')->plainTextToken;
@@ -96,6 +100,7 @@ class UsersIndexTest extends TestCase
     public function test_users_filter_email_is_partial(): void
     {
         $auth = User::factory()->create(['login' => 'authuser', 'email' => 'auth@example.com']);
+        $this->grantPermission($auth, 'GET_USERS');
         User::factory()->create(['login' => 'tester', 'email' => 'tester@example.com']);
         User::factory()->create(['login' => 'other', 'email' => 'other@sample.org']);
 
@@ -108,6 +113,7 @@ class UsersIndexTest extends TestCase
     public function test_users_filter_name_is_partial(): void
     {
         $auth = User::factory()->create(['name' => 'Auth User', 'login' => 'authuser']);
+        $this->grantPermission($auth, 'GET_USERS');
         User::factory()->create(['name' => 'Ana Lopez', 'login' => 'alopez']);
         User::factory()->create(['name' => 'Bob Smith', 'login' => 'bsmith']);
 
@@ -124,6 +130,7 @@ class UsersIndexTest extends TestCase
             'login' => 'authuser',
             'email_verified_at' => '2026-01-01 12:00:00',
         ]);
+        $this->grantPermission($auth, 'GET_USERS');
         User::factory()->create(['login' => 'on_day', 'email_verified_at' => '2026-08-28 15:30:00']);
         User::factory()->create(['login' => 'before', 'email_verified_at' => '2026-08-27 23:59:59']);
         User::factory()->create(['login' => 'after', 'email_verified_at' => '2026-08-29 00:00:00']);
@@ -140,6 +147,7 @@ class UsersIndexTest extends TestCase
             'login' => 'authuser',
             'last_login' => '2026-01-01 12:00:00',
         ]);
+        $this->grantPermission($auth, 'GET_USERS');
         User::factory()->create(['login' => 'start', 'last_login' => '2026-08-01 00:00:00']);
         User::factory()->create(['login' => 'end', 'last_login' => '2026-08-31 23:00:00']);
         User::factory()->create(['login' => 'before', 'last_login' => '2026-07-31 23:59:59']);
@@ -158,6 +166,7 @@ class UsersIndexTest extends TestCase
     public function test_users_ignore_empty_login_filter(): void
     {
         $auth = User::factory()->create(['login' => 'authuser']);
+        $this->grantPermission($auth, 'GET_USERS');
         User::factory()->count(2)->create();
 
         $this->withToken($auth->createToken('api')->plainTextToken)
@@ -172,6 +181,7 @@ class UsersIndexTest extends TestCase
             'language' => Language::Spanish,
             'light_mode' => false,
         ]);
+        $this->grantPermission($auth, 'GET_USERS');
         User::factory()->create(['language' => Language::English, 'light_mode' => false, 'login' => 'english']);
         User::factory()->create(['language' => Language::Spanish, 'light_mode' => true, 'login' => 'light']);
         $token = $auth->createToken('api')->plainTextToken;
@@ -186,6 +196,7 @@ class UsersIndexTest extends TestCase
     public function test_users_combine_filter_sort_and_pagination(): void
     {
         $auth = User::factory()->create(['login' => 'authlogin', 'role' => 'user', 'email' => 'auth@example.com']);
+        $this->grantPermission($auth, 'GET_USERS');
         User::factory()->create(['login' => 'zeta', 'role' => 'user', 'email' => 'zeta@test.com']);
         User::factory()->create(['login' => 'alpha', 'role' => 'user', 'email' => 'alpha@test.com']);
         User::factory()->create(['login' => 'mu', 'role' => 'user', 'email' => 'mu@test.com']);
@@ -205,6 +216,7 @@ class UsersIndexTest extends TestCase
     public function test_users_can_filter_and_sort_by_address_name(): void
     {
         $auth = User::factory()->create(['login' => 'auth']);
+        $this->grantPermission($auth, 'GET_USERS');
 
         $texas = State::factory()->create(['name' => 'Texas']);
         $texas->country->update(['name' => 'United States']);
@@ -250,6 +262,7 @@ class UsersIndexTest extends TestCase
     public function test_users_logins_returns_active_logins_sorted(): void
     {
         $auth = User::factory()->create(['login' => 'user1']);
+        $this->grantPermission($auth, 'GET_USERS');
         User::factory()->create(['login' => 'admin']);
         User::factory()->create(['login' => 'zeta'])->delete();
 

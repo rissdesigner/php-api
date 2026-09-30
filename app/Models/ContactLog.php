@@ -23,7 +23,7 @@ class ContactLog extends Model
         'name',
         'type',
         'priority',
-        'rate',
+        'score',
         'description',
         'comment',
         'created_by',
@@ -35,7 +35,7 @@ class ContactLog extends Model
         return [
             'type' => LogVisibility::class,
             'priority' => LogPriority::class,
-            'rate' => 'integer',
+            'score' => 'integer',
         ];
     }
 
@@ -81,7 +81,7 @@ class ContactLog extends Model
         $direction = $direction === 'desc' ? 'desc' : 'asc';
 
         $sortable = [
-            'id', 'name', 'type', 'priority', 'rate', 'created_by', 'created_at', 'updated_at',
+            'id', 'name', 'type', 'priority', 'score', 'created_by', 'created_at', 'updated_at',
         ];
 
         if (! in_array($column, $sortable, true)) {

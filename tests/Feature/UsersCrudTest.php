@@ -30,7 +30,7 @@ class UsersCrudTest extends TestCase
 
     public function test_it_creates_a_user_with_address_and_access(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $profile = Profile::factory()->create();
         $permission = Permission::factory()->create();
         $state = State::factory()->create();
@@ -63,7 +63,7 @@ class UsersCrudTest extends TestCase
 
     public function test_it_rejects_duplicate_login_and_email(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         User::factory()->create(['login' => 'ada', 'email' => 'ada@example.com']);
 
         $this->actingAsApi($actor)
@@ -74,7 +74,7 @@ class UsersCrudTest extends TestCase
 
     public function test_it_rejects_unknown_profile_and_permission_ids(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
 
         $this->actingAsApi($actor)
             ->postJson('/api/user', [
@@ -88,7 +88,7 @@ class UsersCrudTest extends TestCase
 
     public function test_partial_update_does_not_change_omitted_fields(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $user = User::factory()->create([
             'name' => 'Original',
             'notes' => 'Keep me',
@@ -108,7 +108,7 @@ class UsersCrudTest extends TestCase
 
     public function test_it_rejects_invalid_address_type(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $state = State::factory()->create();
 
         $this->actingAsApi($actor)
@@ -122,7 +122,7 @@ class UsersCrudTest extends TestCase
 
     public function test_password_cannot_be_changed_via_user_update(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $user = User::factory()->create();
 
         $this->actingAsApi($actor)
@@ -134,7 +134,7 @@ class UsersCrudTest extends TestCase
 
     public function test_address_null_unlinks_the_user_address(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $state = State::factory()->create();
         $user = User::factory()->create();
 
@@ -153,7 +153,7 @@ class UsersCrudTest extends TestCase
 
     public function test_empty_access_arrays_detach_pivots(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $profile = Profile::factory()->create();
         $permission = Permission::factory()->create();
         $user = User::factory()->create();
@@ -175,7 +175,7 @@ class UsersCrudTest extends TestCase
 
     public function test_it_soft_deletes_a_user_and_revokes_tokens(): void
     {
-        $actor = User::factory()->create(['language' => Language::English]);
+        $actor = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $user = User::factory()->create();
         $user->createToken('api');
 
@@ -195,7 +195,7 @@ class UsersCrudTest extends TestCase
 
     public function test_changing_email_clears_email_verified_at(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $user = User::factory()->create([
             'email' => 'old@example.com',
             'email_verified_at' => now(),
@@ -212,7 +212,7 @@ class UsersCrudTest extends TestCase
 
     public function test_same_email_keeps_email_verified_at(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $user = User::factory()->create([
             'email' => 'same@example.com',
             'email_verified_at' => now()->subDay(),

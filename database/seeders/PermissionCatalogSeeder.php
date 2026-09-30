@@ -1,0 +1,779 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Permission;
+use App\Models\PermissionGroup;
+use App\Models\PermissionRoute;
+use App\Models\Profile;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+
+class PermissionCatalogSeeder extends Seeder
+{
+    public function run(): void
+    {
+        $keptRouteIds = [];
+
+        foreach ($this->tree() as $group) {
+            $this->syncGroup($group, null, $keptRouteIds);
+        }
+
+        PermissionRoute::query()->whereNotIn('id', $keptRouteIds ?: [0])->delete();
+        $this->syncAdminProfile();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  list<int>  $keptRouteIds
+     */
+    private function syncGroup(array $data, ?int $parentId, array &$keptRouteIds): void
+    {
+        $group = PermissionGroup::query()->updateOrCreate(
+            ['slug' => $data['slug']],
+            [
+                'parent_id' => $parentId,
+                'name' => $data['name'],
+                'name_es' => $data['name_es'],
+                'sort_order' => $data['sort_order'],
+            ]
+        );
+
+        foreach ($data['permissions'] ?? [] as $permission) {
+            $this->syncPermission($group->id, $permission, $keptRouteIds);
+        }
+
+        foreach ($data['children'] ?? [] as $child) {
+            $this->syncGroup($child, $group->id, $keptRouteIds);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  list<int>  $keptRouteIds
+     */
+    private function syncPermission(int $groupId, array $data, array &$keptRouteIds): void
+    {
+        $permission = Permission::query()->updateOrCreate(
+            ['slug' => $data['slug']],
+            [
+                'permission_group_id' => $groupId,
+                'name' => $data['name'],
+                'name_es' => $data['name_es'],
+                'description' => $data['description'],
+                'description_es' => $data['description_es'],
+                'sort_order' => $data['sort_order'],
+            ]
+        );
+
+        foreach ($data['routes'] as $route) {
+            $record = PermissionRoute::query()->updateOrCreate(
+                [
+                    'permission_id' => $permission->id,
+                    'method' => $route['method'],
+                    'uri' => $route['uri'],
+                ],
+                [
+                    'skip_if_self' => $route['skip_if_self'] ?? false,
+                ]
+            );
+            $keptRouteIds[] = $record->id;
+        }
+    }
+
+    private function syncAdminProfile(): void
+    {
+        $profile = Profile::query()->updateOrCreate(
+            ['slug' => Profile::ADMIN_SLUG],
+            [
+                'name' => 'Admin',
+                'description' => 'Full access to all catalog permissions.',
+            ]
+        );
+
+        $profile->permissions()->sync(Permission::query()->pluck('id'));
+
+        User::query()->where('role', 'admin')->each(function (User $user) use ($profile): void {
+            $user->profiles()->syncWithoutDetaching([$profile->id]);
+        });
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function tree(): array
+    {
+        return [
+            $this->catalogsGroup(),
+            $this->contactsGroup(),
+            $this->opportunitiesGroup(),
+            $this->quotesGroup(),
+            $this->invoicesGroup(),
+            $this->usersGroup(),
+            $this->administrationGroup(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function catalogsGroup(): array
+    {
+        return [
+            'slug' => 'catalogs',
+            'name' => 'Catalogs',
+            'name_es' => 'Catálogos',
+            'sort_order' => 1,
+            'permissions' => [
+                $this->permission(
+                    'GET_COUNTRIES',
+                    'View catalogs',
+                    'Ver catálogos',
+                    'View countries, states, contact businesses, CRM catalogs and statuses.',
+                    'Ver países, estados, giros, catálogos CRM y estatus.',
+                    1,
+                    [
+                        $this->route('GET', 'countries'),
+                        $this->route('GET', 'states'),
+                        $this->route('GET', 'contact-businesses'),
+                        $this->route('GET', 'currencies'),
+                        $this->route('GET', 'products'),
+                        $this->route('GET', 'taxes'),
+                        $this->route('GET', 'lost-reasons'),
+                        $this->route('GET', 'statuses/{statusType}'),
+                    ]
+                ),
+
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function contactsGroup(): array
+    {
+        return [
+            'slug' => 'contacts',
+            'name' => 'Contacts',
+            'name_es' => 'Contactos',
+            'sort_order' => 2,
+            'permissions' => [
+                $this->permission(
+                    'GET_CONTACTS',
+                    'View contacts',
+                    'Ver contactos',
+                    'View the contacts list.',
+                    'Ver el listado de contactos.',
+                    1,
+                    [
+                        $this->route('GET', 'contacts'),
+                        $this->route('GET', 'statuses/{statusType}'),
+                        $this->route('GET', 'tags'),
+                    ]
+                ),
+                $this->permission(
+                    'GET_CUSTOMERS',
+                    'View customers',
+                    'Ver clientes',
+                    'View the established customers list.',
+                    'Ver el listado de clientes ya establecidos.',
+                    2,
+                    [$this->route('GET', 'customers')]
+                ),
+                $this->permission(
+                    'GET_CONTACT_ID',
+                    'View contact',
+                    'Ver contacto',
+                    'View a contact or customer.',
+                    'Consultar un contacto o cliente.',
+                    3,
+                    [
+                        $this->route('GET', 'contact/{contact}'),
+                        $this->route('GET', 'tags'),
+                    ]
+                ),
+                $this->permission(
+                    'POST_CONTACT',
+                    'Create contact',
+                    'Crear contacto',
+                    'Create a contact or customer.',
+                    'Crear un contacto o cliente.',
+                    4,
+                    [$this->route('POST', 'contact')]
+                ),
+                $this->permission(
+                    'PUT_CONTACT_ID',
+                    'Update contact',
+                    'Editar contacto',
+                    'Update a contact or customer, including the profile image.',
+                    'Editar un contacto o cliente, incluida la imagen de perfil.',
+                    5,
+                    [
+                        $this->route('PUT', 'contact/{contact}'),
+                        $this->route('POST', 'contact/{contact}/image'),
+                        $this->route('DELETE', 'contact/{contact}/image'),
+                        $this->route('POST', 'contact/{contact}/status'),
+                    ]
+                ),
+                $this->permission(
+                    'DELETE_CONTACT_ID',
+                    'Delete contact',
+                    'Eliminar contacto',
+                    'Delete a contact or customer.',
+                    'Eliminar un contacto o cliente.',
+                    6,
+                    [$this->route('DELETE', 'contact/{contact}')]
+                ),
+            ],
+            'children' => [$this->contactLogsGroup()],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function contactLogsGroup(): array
+    {
+        return [
+            'slug' => 'contacts.logs',
+            'name' => 'Logs',
+            'name_es' => 'Bitácora',
+            'sort_order' => 1,
+            'permissions' => [
+                $this->permission(
+                    'GET_CONTACT_ID_LOGS',
+                    'View contact logs',
+                    'Ver bitácora de contactos',
+                    'View contact logs, log detail and reactions.',
+                    'Ver bitácora de contactos, detalle y reacciones.',
+                    1,
+                    [
+                        $this->route('GET', 'contact/{contact}/logs'),
+                        $this->route('GET', 'contact/{contact}/log/{log}'),
+                        $this->route('GET', 'contact/{contact}/log/{log}/reactions'),
+                    ]
+                ),
+                $this->permission(
+                    'POST_CONTACT_ID_LOG',
+                    'Write contact logs',
+                    'Escribir bitácora de contactos',
+                    'Create or update contact logs, attachments and reactions.',
+                    'Crear o editar bitácora de contactos, adjuntos y reacciones.',
+                    2,
+                    [
+                        $this->route('POST', 'contact/{contact}/log'),
+                        $this->route('PUT', 'contact/{contact}/log/{log}'),
+                        $this->route('POST', 'contact/{contact}/log/{log}/attachment'),
+                        $this->route('DELETE', 'contact/{contact}/log/{log}/attachment/{attachment}'),
+                        $this->route('POST', 'contact/{contact}/log/{log}/reaction'),
+                        $this->route('DELETE', 'contact/{contact}/log/{log}/reaction'),
+                    ]
+                ),
+                $this->permission(
+                    'DELETE_CONTACT_ID_LOG_ID',
+                    'Delete contact log',
+                    'Eliminar bitácora de contactos',
+                    'Delete a contact log.',
+                    'Eliminar una entrada de bitácora de contactos.',
+                    3,
+                    [$this->route('DELETE', 'contact/{contact}/log/{log}')]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function opportunitiesGroup(): array
+    {
+        return [
+            'slug' => 'opportunities',
+            'name' => 'Opportunities',
+            'name_es' => 'Oportunidades',
+            'sort_order' => 3,
+            'permissions' => [
+                $this->permission(
+                    'GET_OPPORTUNITIES',
+                    'View opportunities',
+                    'Ver oportunidades',
+                    'View the opportunities list and opportunity detail.',
+                    'Ver el listado y el detalle de oportunidades.',
+                    1,
+                    [
+                        $this->route('GET', 'opportunities'),
+                        $this->route('GET', 'opportunity/{opportunity}'),
+                        $this->route('GET', 'sale/{sale}'),
+                        $this->route('GET', 'statuses/{statusType}'),
+                        $this->route('GET', 'tags'),
+                    ]
+                ),
+                $this->permission(
+                    'POST_OPPORTUNITY',
+                    'Create opportunity',
+                    'Crear oportunidad',
+                    'Create an opportunity.',
+                    'Crear una oportunidad.',
+                    2,
+                    [$this->route('POST', 'opportunity')]
+                ),
+                $this->permission(
+                    'PUT_OPPORTUNITY_ID',
+                    'Update opportunity',
+                    'Editar oportunidad',
+                    'Update an opportunity or its status.',
+                    'Editar una oportunidad o su estatus.',
+                    3,
+                    [
+                        $this->route('PUT', 'opportunity/{opportunity}'),
+                        $this->route('POST', 'opportunity/{opportunity}/status'),
+                    ]
+                ),
+                $this->permission(
+                    'DELETE_OPPORTUNITY_ID',
+                    'Delete opportunity',
+                    'Eliminar oportunidad',
+                    'Delete an opportunity.',
+                    'Eliminar una oportunidad.',
+                    4,
+                    [$this->route('DELETE', 'opportunity/{opportunity}')]
+                ),
+            ],
+            'children' => [$this->opportunityLogsGroup()],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function opportunityLogsGroup(): array
+    {
+        return [
+            'slug' => 'opportunities.logs',
+            'name' => 'Logs',
+            'name_es' => 'Bitácora',
+            'sort_order' => 1,
+            'permissions' => [
+                $this->permission(
+                    'GET_SALE_ID_LOGS',
+                    'View sale logs',
+                    'Ver bitácora de ventas',
+                    'View sale logs, log detail and reactions.',
+                    'Ver bitácora de ventas, detalle y reacciones.',
+                    1,
+                    [
+                        $this->route('GET', 'sale/{sale}/logs'),
+                        $this->route('GET', 'sale/{sale}/log/{log}'),
+                        $this->route('GET', 'sale/{sale}/log/{log}/reactions'),
+                    ]
+                ),
+                $this->permission(
+                    'POST_SALE_ID_LOG',
+                    'Write sale logs',
+                    'Escribir bitácora de ventas',
+                    'Create or update sale logs, attachments and reactions.',
+                    'Crear o editar bitácora de ventas, adjuntos y reacciones.',
+                    2,
+                    [
+                        $this->route('POST', 'sale/{sale}/log'),
+                        $this->route('PUT', 'sale/{sale}/log/{log}'),
+                        $this->route('POST', 'sale/{sale}/log/{log}/attachment'),
+                        $this->route('DELETE', 'sale/{sale}/log/{log}/attachment/{attachment}'),
+                        $this->route('POST', 'sale/{sale}/log/{log}/reaction'),
+                        $this->route('DELETE', 'sale/{sale}/log/{log}/reaction'),
+                    ]
+                ),
+                $this->permission(
+                    'DELETE_SALE_ID_LOG_ID',
+                    'Delete sale log',
+                    'Eliminar bitácora de ventas',
+                    'Delete a sale log.',
+                    'Eliminar una entrada de bitácora de ventas.',
+                    3,
+                    [$this->route('DELETE', 'sale/{sale}/log/{log}')]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function quotesGroup(): array
+    {
+        return [
+            'slug' => 'quotes',
+            'name' => 'Quotes',
+            'name_es' => 'Cotizaciones',
+            'sort_order' => 4,
+            'permissions' => [
+                $this->permission(
+                    'GET_QUOTES',
+                    'View quotes',
+                    'Ver cotizaciones',
+                    'View the quotes list and quote detail.',
+                    'Ver el listado y el detalle de cotizaciones.',
+                    1,
+                    [
+                        $this->route('GET', 'quotes'),
+                        $this->route('GET', 'quote/{quote}'),
+                        $this->route('GET', 'sale/{sale}'),
+                        $this->route('GET', 'statuses/{statusType}'),
+                    ]
+                ),
+                $this->permission(
+                    'POST_QUOTE',
+                    'Create quote',
+                    'Crear cotización',
+                    'Create a quote.',
+                    'Crear una cotización.',
+                    2,
+                    [$this->route('POST', 'quote')]
+                ),
+                $this->permission(
+                    'PUT_QUOTE_ID',
+                    'Update quote',
+                    'Editar cotización',
+                    'Update a quote.',
+                    'Editar una cotización.',
+                    3,
+                    [$this->route('PUT', 'quote/{quote}')]
+                ),
+                $this->permission(
+                    'DELETE_QUOTE_ID',
+                    'Delete quote',
+                    'Eliminar cotización',
+                    'Delete a quote.',
+                    'Eliminar una cotización.',
+                    4,
+                    [$this->route('DELETE', 'quote/{quote}')]
+                ),
+                $this->permission(
+                    'QUOTE_APPLY_DISCOUNT',
+                    'Apply discounts',
+                    'Aplicar descuentos',
+                    'Apply a header or line discount when saving a quote.',
+                    'Aplicar un descuento de encabezado o de línea al guardar una cotización.',
+                    5,
+                    []
+                ),
+                $this->permission(
+                    'QUOTE_EDIT_PRICE',
+                    'Edit product price',
+                    'Modificar el precio del producto',
+                    'Change a product unit price when saving a quote.',
+                    'Modificar el precio unitario de un producto al guardar una cotización.',
+                    6,
+                    []
+                ),
+                $this->permission(
+                    'POST_QUOTE_ID_CLONE',
+                    'Clone quote',
+                    'Clonar cotización',
+                    'Create an exact copy of a quote linked to the original.',
+                    'Crear una copia exacta de una cotización ligada al original.',
+                    7,
+                    [$this->route('POST', 'quote/{quote}/clone')]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function invoicesGroup(): array
+    {
+        return [
+            'slug' => 'invoices',
+            'name' => 'Invoices',
+            'name_es' => 'Facturas',
+            'sort_order' => 5,
+            'permissions' => [
+                $this->permission(
+                    'GET_INVOICES',
+                    'View invoices',
+                    'Ver facturas',
+                    'View the invoices list and invoice detail.',
+                    'Ver el listado y el detalle de facturas.',
+                    1,
+                    [
+                        $this->route('GET', 'invoices'),
+                        $this->route('GET', 'invoice/{invoice}'),
+                        $this->route('GET', 'sale/{sale}'),
+                        $this->route('GET', 'statuses/{statusType}'),
+                    ]
+                ),
+                $this->permission(
+                    'POST_INVOICE',
+                    'Create invoice',
+                    'Crear factura',
+                    'Create an invoice.',
+                    'Crear una factura.',
+                    2,
+                    [$this->route('POST', 'invoice')]
+                ),
+                $this->permission(
+                    'PUT_INVOICE_ID',
+                    'Update invoice',
+                    'Editar factura',
+                    'Update an invoice.',
+                    'Editar una factura.',
+                    3,
+                    [$this->route('PUT', 'invoice/{invoice}')]
+                ),
+                $this->permission(
+                    'DELETE_INVOICE_ID',
+                    'Delete invoice',
+                    'Eliminar factura',
+                    'Delete an invoice.',
+                    'Eliminar una factura.',
+                    4,
+                    [$this->route('DELETE', 'invoice/{invoice}')]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function usersGroup(): array
+    {
+        return [
+            'slug' => 'users',
+            'name' => 'Users',
+            'name_es' => 'Usuarios',
+            'sort_order' => 6,
+            'permissions' => [
+                $this->permission(
+                    'GET_USERS',
+                    'View users',
+                    'Ver usuarios',
+                    'View the users list and logins lookup.',
+                    'Ver el listado de usuarios y la búsqueda de logins.',
+                    1,
+                    [
+                        $this->route('GET', 'users'),
+                        $this->route('GET', 'users/logins'),
+                    ]
+                ),
+                $this->permission(
+                    'GET_USER_ID',
+                    'View user',
+                    'Ver usuario',
+                    'View a user.',
+                    'Consultar un usuario.',
+                    2,
+                    [$this->route('GET', 'user/{user}')]
+                ),
+                $this->permission(
+                    'POST_USER',
+                    'Create user',
+                    'Crear usuario',
+                    'Create a user.',
+                    'Crear un usuario.',
+                    3,
+                    [$this->route('POST', 'user')]
+                ),
+                $this->permission(
+                    'PUT_USER_ID',
+                    'Update user',
+                    'Editar usuario',
+                    'Update a user, including the profile image.',
+                    'Editar un usuario, incluida la imagen de perfil.',
+                    4,
+                    [
+                        $this->route('PUT', 'user/{user}'),
+                        $this->route('POST', 'user/{user}/image'),
+                        $this->route('DELETE', 'user/{user}/image'),
+                    ]
+                ),
+                $this->permission(
+                    'DELETE_USER_ID',
+                    'Delete user',
+                    'Eliminar usuario',
+                    'Delete a user.',
+                    'Eliminar un usuario.',
+                    5,
+                    [$this->route('DELETE', 'user/{user}')]
+                ),
+                $this->permission(
+                    'PUT_USER_ID_PASSWORD',
+                    'Change user password',
+                    'Cambiar contraseña de usuario',
+                    'Change another user password. Own password does not require this permission.',
+                    'Cambiar la contraseña de otro usuario. La propia no requiere este permiso.',
+                    6,
+                    [$this->route('PUT', 'user/{user}/password', skipIfSelf: true)]
+                ),
+                $this->permission(
+                    'POST_USER_ID_CONFIG',
+                    'Change user config',
+                    'Cambiar configuración de usuario',
+                    'Change another user preferences. Own preferences do not require this permission.',
+                    'Cambiar las preferencias de otro usuario. Las propias no requieren este permiso.',
+                    7,
+                    [$this->route('POST', 'user/{user}/config', skipIfSelf: true)]
+                ),
+            ],
+            'children' => [$this->userLogsGroup()],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function userLogsGroup(): array
+    {
+        return [
+            'slug' => 'users.logs',
+            'name' => 'Logs',
+            'name_es' => 'Bitácora',
+            'sort_order' => 1,
+            'permissions' => [
+                $this->permission(
+                    'GET_USER_ID_LOGS',
+                    'View user logs',
+                    'Ver bitácora de usuarios',
+                    'View user logs, log detail and reactions.',
+                    'Ver bitácora de usuarios, detalle y reacciones.',
+                    1,
+                    [
+                        $this->route('GET', 'user/{user}/logs'),
+                        $this->route('GET', 'user/{user}/log/{log}'),
+                        $this->route('GET', 'user/{user}/log/{log}/reactions'),
+                    ]
+                ),
+                $this->permission(
+                    'POST_USER_ID_LOG',
+                    'Write user logs',
+                    'Escribir bitácora de usuarios',
+                    'Create or update user logs, attachments and reactions.',
+                    'Crear o editar bitácora de usuarios, adjuntos y reacciones.',
+                    2,
+                    [
+                        $this->route('POST', 'user/{user}/log'),
+                        $this->route('PUT', 'user/{user}/log/{log}'),
+                        $this->route('POST', 'user/{user}/log/{log}/attachment'),
+                        $this->route('DELETE', 'user/{user}/log/{log}/attachment/{attachment}'),
+                        $this->route('POST', 'user/{user}/log/{log}/reaction'),
+                        $this->route('DELETE', 'user/{user}/log/{log}/reaction'),
+                    ]
+                ),
+                $this->permission(
+                    'DELETE_USER_ID_LOG_ID',
+                    'Delete user log',
+                    'Eliminar bitácora de usuarios',
+                    'Delete a user log.',
+                    'Eliminar una entrada de bitácora de usuarios.',
+                    3,
+                    [$this->route('DELETE', 'user/{user}/log/{log}')]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function administrationGroup(): array
+    {
+        return [
+            'slug' => 'administration',
+            'name' => 'Administration',
+            'name_es' => 'Administración',
+            'sort_order' => 7,
+            'permissions' => [
+                $this->permission(
+                    'GET_PERMISSION_GROUPS',
+                    'Manage permissions',
+                    'Administrar permisos',
+                    'View the permission catalog and assign extra permissions to a user.',
+                    'Ver el catálogo de permisos y asignar permisos extra a un usuario.',
+                    1,
+                    [
+                        $this->route('GET', 'permission-groups'),
+                        $this->route('POST', 'user/{user}/permissions'),
+                        $this->route('GET', 'permissions'),
+                        $this->route('POST', 'permissions/assign'),
+                        $this->route('GET', 'permission/{permission}'),
+                        $this->route('POST', 'permission/{permission}/users'),
+                        $this->route('DELETE', 'permission/{permission}/users/{user}'),
+                        $this->route('POST', 'permission/{permission}/profiles'),
+                        $this->route('DELETE', 'permission/{permission}/profiles/{profile}'),
+                    ]
+                ),
+                $this->permission(
+                    'GET_PROFILES',
+                    'Manage profiles',
+                    'Administrar perfiles',
+                    'View, create, update and delete user profiles.',
+                    'Consultar, crear, editar y eliminar perfiles de usuario.',
+                    2,
+                    [
+                        $this->route('GET', 'profiles'),
+                        $this->route('POST', 'profile'),
+                        $this->route('GET', 'profile/{profile}'),
+                        $this->route('PUT', 'profile/{profile}'),
+                        $this->route('DELETE', 'profile/{profile}'),
+                        $this->route('POST', 'profile/{profile}/users'),
+                        $this->route('DELETE', 'profile/{profile}/users/{user}'),
+                    ]
+                ),
+                $this->permission(
+                    'GET_STATUSES',
+                    'Manage statuses',
+                    'Administrar estatus',
+                    'View, create, update and delete statuses.',
+                    'Consultar, crear, editar y eliminar estatus.',
+                    3,
+                    [
+                        $this->route('GET', 'statuses'),
+                        $this->route('POST', 'status'),
+                        $this->route('GET', 'status/{status}'),
+                        $this->route('PUT', 'status/{status}'),
+                        $this->route('DELETE', 'status/{status}'),
+                    ]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @param  list<array{method: string, uri: string, skip_if_self: bool}>  $routes
+     * @return array<string, mixed>
+     */
+    private function permission(
+        string $slug,
+        string $name,
+        string $nameEs,
+        string $description,
+        string $descriptionEs,
+        int $sortOrder,
+        array $routes
+    ): array {
+        return [
+            'slug' => $slug,
+            'name' => $name,
+            'name_es' => $nameEs,
+            'description' => $description,
+            'description_es' => $descriptionEs,
+            'sort_order' => $sortOrder,
+            'routes' => $routes,
+        ];
+    }
+
+    /**
+     * @return array{method: string, uri: string, skip_if_self: bool}
+     */
+    private function route(string $method, string $uri, bool $skipIfSelf = false): array
+    {
+        return [
+            'method' => $method,
+            'uri' => $uri,
+            'skip_if_self' => $skipIfSelf,
+        ];
+    }
+}

@@ -25,6 +25,7 @@ class UserConfigTest extends TestCase
         $user = User::factory()->create([
             'light_mode' => true,
             'language' => Language::English,
+            'role' => 'admin',
         ]);
 
         $response = $this->withToken($user->createToken('api')->plainTextToken)
@@ -50,6 +51,7 @@ class UserConfigTest extends TestCase
         $user = User::factory()->create([
             'light_mode' => true,
             'language' => Language::English,
+            'role' => 'admin',
         ]);
 
         $this->withToken($user->createToken('api')->plainTextToken)

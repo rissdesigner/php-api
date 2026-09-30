@@ -6,6 +6,7 @@ use App\Http\Requests\UserConfigRequest;
 use App\Http\Requests\UserImageStoreRequest;
 use App\Http\Requests\UserIndexRequest;
 use App\Http\Requests\UserPasswordUpdateRequest;
+use App\Http\Requests\UserPermissionsSyncRequest;
 use App\Http\Requests\UserStoreRequest;
 use App\Http\Requests\UserUpdateRequest;
 use App\Http\Resources\UserDetailResource;
@@ -92,6 +93,13 @@ class UserController extends Controller
     public function updatePassword(UserPasswordUpdateRequest $request, User $user): UserDetailResource
     {
         $user = $this->users->updatePassword($user, $request->validated('new_password'), $request->user());
+
+        return new UserDetailResource($this->loadDetail($user));
+    }
+
+    public function syncPermissions(UserPermissionsSyncRequest $request, User $user): UserDetailResource
+    {
+        $user->permissions()->sync($request->validated('permission_ids'));
 
         return new UserDetailResource($this->loadDetail($user));
     }

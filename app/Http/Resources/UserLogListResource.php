@@ -22,7 +22,7 @@ class UserLogListResource extends JsonResource
             'name' => $this->name,
             'type' => $this->type?->value,
             'priority' => $this->priority?->value,
-            'rate' => $this->rate,
+            'score' => $this->score,
             'description' => $this->description,
             'comment' => $this->comment,
             'created_by' => $this->created_by,

@@ -78,7 +78,7 @@ class UserLogController extends Controller
         $actor = $request->user();
         $this->ensureBelongsToUser($user, $log);
         $this->ensureVisible($log, $actor);
-        $this->ensureEditable($log, $actor);
+        $this->ensureEditable($log, $actor, 'POST_USER_ID_LOG');
 
         $log = $this->logs->update($log, $request->validated(), $actor);
 
@@ -91,7 +91,7 @@ class UserLogController extends Controller
         $actor = $request->user();
         $this->ensureBelongsToUser($user, $log);
         $this->ensureVisible($log, $actor);
-        $this->ensureEditable($log, $actor);
+        $this->ensureEditable($log, $actor, 'DELETE_USER_ID_LOG_ID');
 
         $this->logs->destroy($log, $actor);
 
@@ -203,9 +203,9 @@ class UserLogController extends Controller
         }
     }
 
-    private function ensureEditable(UserLog $log, User $actor): void
+    private function ensureEditable(UserLog $log, User $actor, string $slug): void
     {
-        if ($log->created_by === $actor->id || $actor->role === 'admin') {
+        if ($log->created_by === $actor->id || $actor->hasPermission($slug)) {
             return;
         }
 

@@ -20,7 +20,7 @@ class LocationCatalogsTest extends TestCase
 
     public function test_it_lists_countries_ordered_by_name_without_pagination(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
 
         $response = $this->withToken($user->createToken('api')->plainTextToken)
             ->getJson('/api/countries')
@@ -38,7 +38,7 @@ class LocationCatalogsTest extends TestCase
 
     public function test_it_excludes_soft_deleted_countries(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
         $country = Country::factory()->create(['name' => 'Deletedland']);
         $country->delete();
 
@@ -54,7 +54,7 @@ class LocationCatalogsTest extends TestCase
 
     public function test_states_require_country_id(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
 
         $this->withToken($user->createToken('api')->plainTextToken)
             ->getJson('/api/states')
@@ -64,7 +64,7 @@ class LocationCatalogsTest extends TestCase
 
     public function test_it_lists_states_filtered_by_country(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
         $mexico = Country::query()->where('code', 'MX')->firstOrFail();
         $usa = Country::query()->where('code', 'US')->firstOrFail();
         State::factory()->create(['country_id' => $mexico->id, 'name' => 'Jalisco']);
@@ -91,7 +91,7 @@ class LocationCatalogsTest extends TestCase
 
     public function test_it_excludes_soft_deleted_states(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
         $mexico = Country::query()->where('code', 'MX')->firstOrFail();
         $state = State::factory()->create(['country_id' => $mexico->id, 'name' => 'Gone']);
         $state->delete();

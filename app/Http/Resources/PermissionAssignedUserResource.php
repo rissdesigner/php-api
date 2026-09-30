@@ -5,7 +5,7 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-class ContactStatusResource extends JsonResource
+class PermissionAssignedUserResource extends JsonResource
 {
     /**
      * @return array<string, mixed>
@@ -14,11 +14,11 @@ class ContactStatusResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'code' => $this->code,
             'name' => $this->name,
-            'name_spanish' => $this->name_spanish,
-            'order' => $this->order,
-            'priority' => $this->priority,
+            'login' => $this->login,
+            'email' => $this->email,
+            'role' => $this->role,
+            'job_title' => $this->job_title,
         ];
     }
 }

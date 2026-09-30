@@ -26,7 +26,7 @@ class UserLogFactory extends Factory
             'name' => fake()->realText(50),
             'type' => fake()->randomElement(LogVisibility::cases()),
             'priority' => fake()->randomElement(LogPriority::cases()),
-            'rate' => fake()->optional(0.7)->numberBetween(1, 5),
+            'score' => fake()->optional(0.7)->numberBetween(1, 5),
             'description' => fake()->optional()->sentence(),
             'comment' => fake()->optional()->paragraph(),
             'created_by' => $author->id,

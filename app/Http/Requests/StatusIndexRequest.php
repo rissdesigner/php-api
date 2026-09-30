@@ -2,14 +2,18 @@
 
 namespace App\Http\Requests;
 
-class ContactStatusIndexRequest extends PaginatedIndexRequest
+use App\Enums\StatusLifecycle;
+use App\Enums\StatusType;
+use Illuminate\Validation\Rule;
+
+class StatusIndexRequest extends PaginatedIndexRequest
 {
     /**
      * @return list<string>
      */
     protected function allowedColumns(): array
     {
-        return ['id', 'code', 'name', 'name_spanish', 'order', 'priority'];
+        return ['id', 'code', 'name', 'name_spanish', 'order', 'priority', 'color', 'type', 'status'];
     }
 
     /**
@@ -24,6 +28,9 @@ class ContactStatusIndexRequest extends PaginatedIndexRequest
             'filter.name_spanish' => ['sometimes', 'string', 'max:255'],
             'filter.order' => ['sometimes', 'integer', 'min:1'],
             'filter.priority' => ['sometimes', 'integer', 'min:1'],
+            'filter.color' => ['sometimes', 'string', 'max:7'],
+            'filter.type' => ['sometimes', Rule::enum(StatusType::class)],
+            'filter.status' => ['sometimes', Rule::enum(StatusLifecycle::class)],
         ];
     }
 

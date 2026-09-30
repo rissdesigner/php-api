@@ -7,16 +7,16 @@ use App\Enums\EventType;
 use App\Enums\Language;
 use App\Models\Contact;
 use App\Models\ContactBusiness;
-use App\Models\ContactStatus;
 use App\Models\Country;
 use App\Models\Event;
+use App\Models\Status;
 use App\Models\User;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 trait ContactPayloadRules
 {
-    use ValidatesAddressPayload;
+    use NormalizesTagNames, ValidatesAddressPayload;
 
     /**
      * @return array<string, mixed>
@@ -44,10 +44,13 @@ trait ContactPayloadRules
             ],
             'country_id' => [$presence, 'integer', Rule::exists(Country::class, 'id')],
             'contact_business_id' => [$presence, 'integer', Rule::exists(ContactBusiness::class, 'id')],
-            'contact_status_id' => ['sometimes', 'integer', Rule::exists(ContactStatus::class, 'id')],
+            'status_id' => ['sometimes', 'integer', Rule::exists(Status::class, 'id')],
+            'score' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:5'],
             'notes' => ['sometimes', 'nullable', 'string'],
             'language' => ['sometimes', Rule::enum(Language::class)],
             'contact_method' => [$presence, Rule::enum(ContactMethod::class)],
+            'tags' => ['sometimes', 'array'],
+            'tags.*' => ['required', 'string', 'max:255'],
         ];
     }
 

@@ -39,14 +39,14 @@ class UserLogsCrudTest extends TestCase
 
     public function test_it_creates_updates_and_deletes_a_user_log(): void
     {
-        $actor = User::factory()->create(['language' => Language::English]);
+        $actor = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $subject = User::factory()->create();
 
         $create = $this->actingAsApi($actor)->postJson("/api/user/{$subject->id}/log", [
             'name' => 'Performance review',
             'type' => LogVisibility::Public->value,
             'priority' => LogPriority::Medium->value,
-            'rate' => 3,
+            'score' => 3,
             'description' => 'Quarterly review',
             'comment' => 'Needs follow-up on goals.',
         ]);
@@ -77,7 +77,7 @@ class UserLogsCrudTest extends TestCase
 
     public function test_owner_sees_public_and_own_private_user_logs(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['role' => 'admin']);
         $subject = User::factory()->create();
 
         UserLog::factory()->create([
@@ -102,8 +102,8 @@ class UserLogsCrudTest extends TestCase
 
     public function test_other_user_sees_only_public_user_logs(): void
     {
-        $owner = User::factory()->create();
-        $other = User::factory()->create();
+        $owner = User::factory()->create(['role' => 'admin']);
+        $other = User::factory()->create(['role' => 'admin']);
         $subject = User::factory()->create();
 
         UserLog::factory()->create([
@@ -128,7 +128,7 @@ class UserLogsCrudTest extends TestCase
 
     public function test_it_stores_and_deletes_user_log_attachments(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $subject = User::factory()->create();
         $log = UserLog::factory()->create([
             'user_id' => $subject->id,
@@ -158,7 +158,7 @@ class UserLogsCrudTest extends TestCase
 
     public function test_it_upserts_and_removes_user_log_reactions(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $subject = User::factory()->create();
         $log = UserLog::factory()->create([
             'user_id' => $subject->id,
@@ -186,7 +186,7 @@ class UserLogsCrudTest extends TestCase
 
     public function test_non_owner_cannot_update_or_delete_public_user_log(): void
     {
-        $author = User::factory()->create(['language' => Language::English]);
+        $author = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $other = User::factory()->create(['language' => Language::English]);
         $subject = User::factory()->create();
         $log = UserLog::factory()->create([
@@ -206,7 +206,7 @@ class UserLogsCrudTest extends TestCase
 
     public function test_admin_can_update_and_delete_another_users_public_user_log(): void
     {
-        $author = User::factory()->create(['language' => Language::English]);
+        $author = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $admin = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $subject = User::factory()->create();
         $log = UserLog::factory()->create([
@@ -227,8 +227,8 @@ class UserLogsCrudTest extends TestCase
 
     public function test_private_user_reply_is_hidden_from_other_users_in_index(): void
     {
-        $author = User::factory()->create();
-        $other = User::factory()->create();
+        $author = User::factory()->create(['role' => 'admin']);
+        $other = User::factory()->create(['role' => 'admin']);
         $subject = User::factory()->create();
 
         $parent = UserLog::factory()->create([
@@ -252,7 +252,7 @@ class UserLogsCrudTest extends TestCase
 
     public function test_it_lists_user_log_reactions_by_type(): void
     {
-        $author = User::factory()->create(['language' => Language::English]);
+        $author = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $liker = User::factory()->create(['language' => Language::English, 'login' => 'anna']);
         $subject = User::factory()->create();
         $log = UserLog::factory()->create([

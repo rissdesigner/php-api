@@ -6,8 +6,8 @@ use App\Enums\ContactMethod;
 use App\Enums\Language;
 use App\Models\Contact;
 use App\Models\ContactBusiness;
-use App\Models\ContactStatus;
 use App\Models\Country;
+use App\Models\Status;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -33,7 +33,8 @@ class ContactFactory extends Factory
             'company_id' => null,
             'country_id' => $country->id,
             'contact_business_id' => $this->businessId($country->id, $type),
-            'contact_status_id' => ContactStatus::query()->where('code', 'new')->value('id'),
+            'status_id' => Status::query()->where('code', 'CN_NEW')->value('id'),
+            'score' => fake()->optional(0.5)->numberBetween(1, 5),
             'image_profile' => null,
             'notes' => null,
             'language' => Language::English,

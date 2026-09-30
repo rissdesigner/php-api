@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\Language;
+use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -50,5 +51,31 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
         ]);
+    }
+
+    public function configure(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            if ($user->role !== 'admin') {
+                return;
+            }
+
+            $profile = Profile::query()->where('slug', Profile::ADMIN_SLUG)->first();
+
+            if ($profile) {
+                $user->profiles()->syncWithoutDetaching([$profile->id]);
+            }
+        });
+    }
+
+    public function withoutAdminProfile(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            $profile = Profile::query()->where('slug', Profile::ADMIN_SLUG)->first();
+
+            if ($profile) {
+                $user->profiles()->detach($profile->id);
+            }
+        });
     }
 }

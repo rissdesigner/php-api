@@ -24,7 +24,7 @@ class ListEndpointsTest extends TestCase
 
     public function test_contacts_returns_paginated_list_with_summary(): void
     {
-        $user = User::factory()->create(['login' => 'owner', 'name' => 'Owner']);
+        $user = User::factory()->create(['login' => 'owner', 'name' => 'Owner', 'role' => 'admin']);
         Contact::factory()->count(21)->create([
             'user_id' => $user->id,
             'client_at' => null,
@@ -52,6 +52,8 @@ class ListEndpointsTest extends TestCase
                         'company_name',
                         'address_name',
                         'phone',
+                        'phone_type',
+                        'primary_contact_name',
                         'summary' => ['addresses', 'phones', 'pending_events', 'related_contacts'],
                     ],
                 ],
@@ -60,7 +62,7 @@ class ListEndpointsTest extends TestCase
 
     public function test_customers_returns_only_contacts_with_client_at(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
         Contact::factory()->create(['user_id' => $user->id, 'client_at' => now()]);
         Contact::factory()->create(['user_id' => $user->id, 'client_at' => now()]);
         Contact::factory()->create(['user_id' => $user->id, 'client_at' => null]);
@@ -94,6 +96,7 @@ class ListEndpointsTest extends TestCase
             'job_title' => 'Sales Director',
             'image_profile' => 'profile-images/alice.jpg',
             'notes' => 'Should not appear in the list.',
+            'role' => 'admin',
         ]);
 
         $response = $this->withToken($user->createToken('api')->plainTextToken)
@@ -111,7 +114,7 @@ class ListEndpointsTest extends TestCase
 
     public function test_contacts_and_customers_return_main_address_name_and_phone(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
         $mexico = Country::query()->where('code', 'MX')->firstOrFail();
         $state = State::factory()->create([
             'name' => 'Jalisco',
@@ -146,6 +149,7 @@ class ListEndpointsTest extends TestCase
             'contact_id' => $contact->id,
             'country_id' => $mexico->id,
             'phone' => '3345678765',
+            'type' => 'business',
             'main' => true,
         ]);
 
@@ -158,7 +162,32 @@ class ListEndpointsTest extends TestCase
                 ->getJson($uri)
                 ->assertOk()
                 ->assertJsonPath('data.0.address_name', $expectedAddress)
-                ->assertJsonPath('data.0.phone', $expectedPhone);
+                ->assertJsonPath('data.0.phone', $expectedPhone)
+                ->assertJsonPath('data.0.phone_type', 'business');
         }
+    }
+
+    public function test_contacts_expose_primary_contact_name_for_companies(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+        $company = Contact::factory()->company()->create([
+            'user_id' => $user->id,
+            'name' => 'Acme Corp',
+        ]);
+        Contact::factory()->person()->create([
+            'user_id' => $user->id,
+            'company_id' => $company->id,
+            'name' => 'Jane Doe',
+        ]);
+        Contact::factory()->person()->create([
+            'user_id' => $user->id,
+            'company_id' => $company->id,
+            'name' => 'Later Contact',
+        ]);
+
+        $this->withToken($user->createToken('api')->plainTextToken)
+            ->getJson('/api/contacts?filter[name]=Acme')
+            ->assertOk()
+            ->assertJsonPath('data.0.primary_contact_name', 'Jane Doe');
     }
 }

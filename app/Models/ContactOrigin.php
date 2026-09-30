@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Concerns\HasLocalizedName;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-class ContactStatus extends Model
+class ContactOrigin extends Model
 {
-    use SoftDeletes;
+    use HasLocalizedName, SoftDeletes;
 
     public const UPDATED_AT = null;
 
@@ -16,17 +17,7 @@ class ContactStatus extends Model
         'code',
         'name',
         'name_spanish',
-        'order',
-        'priority',
     ];
-
-    protected function casts(): array
-    {
-        return [
-            'order' => 'integer',
-            'priority' => 'integer',
-        ];
-    }
 
     public function contacts(): HasMany
     {

@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\ContactBusiness;
 use App\Models\Country;
 use App\Models\State;
+use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -28,7 +29,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_it_creates_a_contact_with_nested_relations(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $state = State::factory()->create();
 
         $response = $this->actingAsApi($actor)->postJson('/api/contact', [
@@ -46,7 +47,7 @@ class ContactsCrudTest extends TestCase
             ->assertJsonPath('data.type', 'company')
             ->assertJsonPath('data.user_id', $actor->id)
             ->assertJsonPath('data.updated_by', $actor->id)
-            ->assertJsonPath('data.status.code', 'new')
+            ->assertJsonPath('data.status.code', 'CN_NEW')
             ->assertJsonPath('data.contact_method', 'email')
             ->assertJsonCount(1, 'data.phones')
             ->assertJsonPath('data.phones.0.phone', '5551234567')
@@ -73,7 +74,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_user_id_defaults_to_the_authenticated_user(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
 
         $this->actingAsApi($actor)
             ->postJson('/api/contact', [...$this->requiredContactPayload('person'), 'name' => 'Solo'])
@@ -83,7 +84,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_it_rejects_duplicate_tax_id(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         Contact::factory()->create(['user_id' => $actor->id, 'tax_id' => 'RFC123']);
 
         $this->actingAsApi($actor)
@@ -98,7 +99,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_company_id_must_be_an_existing_company_and_not_self(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $person = Contact::factory()->person()->create(['user_id' => $actor->id]);
         $company = Contact::factory()->company()->create(['user_id' => $actor->id]);
 
@@ -119,7 +120,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_it_syncs_nested_relations_and_soft_deletes_removed_items(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $state = State::factory()->create();
         $contact = $this->createContactWithRelations($actor, $state);
 
@@ -160,7 +161,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_it_restores_a_previously_detached_address(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $state = State::factory()->create();
         $contact = $this->createContactWithRelations($actor, $state);
         $address = $contact->addresses->first();
@@ -184,7 +185,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_it_soft_deletes_a_contact_and_hides_it_from_show(): void
     {
-        $actor = User::factory()->create(['language' => Language::English]);
+        $actor = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $state = State::factory()->create();
         $contact = $this->createContactWithRelations($actor, $state);
         $phone = $contact->phones->first();
@@ -232,7 +233,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_create_requires_country_business_and_contact_method(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
 
         $this->actingAsApi($actor)
             ->postJson('/api/contact', ['name' => 'Acme', 'type' => 'company'])
@@ -242,7 +243,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_it_rejects_a_business_that_does_not_match_country_or_type(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $mexico = Country::query()->where('code', 'MX')->firstOrFail();
         $usa = Country::query()->where('code', 'US')->firstOrFail();
         $mxPerson = ContactBusiness::query()
@@ -264,7 +265,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_list_and_detail_expose_catalog_fields(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->company()->create(['user_id' => $actor->id]);
         $token = $actor->createToken('api')->plainTextToken;
 
@@ -274,19 +275,19 @@ class ContactsCrudTest extends TestCase
             ->assertJsonPath('data.0.country_id', $contact->country_id)
             ->assertJsonPath('data.0.contact_business_id', $contact->contact_business_id)
             ->assertJsonPath('data.0.business.id', $contact->contact_business_id)
-            ->assertJsonPath('data.0.status.code', 'new');
+            ->assertJsonPath('data.0.status.code', 'CN_NEW');
 
         $this->withToken($token)
             ->getJson("/api/contact/{$contact->id}")
             ->assertOk()
             ->assertJsonPath('data.language', 'English')
             ->assertJsonPath('data.business.code', $contact->business->code)
-            ->assertJsonPath('data.status.code', 'new');
+            ->assertJsonPath('data.status.code', 'CN_NEW');
     }
 
     public function test_it_keeps_a_single_main_phone_and_address(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $state = State::factory()->create();
         $country = $state->country;
 
@@ -335,7 +336,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_it_links_and_creates_related_contacts(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $existing = Contact::factory()->person()->create(['user_id' => $actor->id, 'name' => 'Pat']);
 
         $response = $this->actingAsApi($actor)->postJson('/api/contact', [
@@ -365,7 +366,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_omitted_related_contacts_are_unlinked_not_deleted(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $company = Contact::factory()->company()->create(['user_id' => $actor->id]);
         $kept = Contact::factory()->person()->create([
             'user_id' => $actor->id,
@@ -393,7 +394,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_empty_related_contacts_unlinks_all(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $company = Contact::factory()->company()->create(['user_id' => $actor->id]);
         $child = Contact::factory()->person()->create([
             'user_id' => $actor->id,
@@ -411,7 +412,7 @@ class ContactsCrudTest extends TestCase
 
     public function test_omitting_contacts_key_does_not_unlink_children(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $company = Contact::factory()->company()->create(['user_id' => $actor->id, 'name' => 'Acme']);
         $child = Contact::factory()->person()->create([
             'user_id' => $actor->id,
@@ -426,9 +427,100 @@ class ContactsCrudTest extends TestCase
         $this->assertSame($company->id, $child->fresh()->company_id);
     }
 
+    public function test_store_attaches_existing_and_new_contact_tags(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        $vip = Tag::query()->where('name', 'VIP')->where('type', 'contact')->firstOrFail();
+        Tag::query()->create([
+            'name' => 'Priority',
+            'name_spanish' => 'Prioridad oportunidad',
+            'type' => 'opportunity',
+        ]);
+
+        $create = $this->actingAsApi($actor)->postJson('/api/contact', [
+            ...$this->requiredContactPayload('person'),
+            'name' => 'Tagged person',
+            'tags' => ['  vip ', 'VIP', 'Priority'],
+        ]);
+
+        $create->assertCreated();
+        $contactId = $create->json('data.id');
+        $tags = collect($create->json('data.tags'));
+
+        $this->assertCount(2, $tags);
+        $this->assertEqualsCanonicalizing(['Priority', 'VIP'], $tags->pluck('name')->all());
+        $this->assertSame($vip->id, $tags->firstWhere('name', 'VIP')['id']);
+        $this->assertSame('contact', $tags->firstWhere('name', 'Priority')['type']);
+        $this->assertSame('Priority', $tags->firstWhere('name', 'Priority')['name_spanish']);
+        $this->assertSame(1, Tag::query()->where('type', 'contact')->whereRaw('LOWER(name) = ?', ['vip'])->count());
+        $this->assertDatabaseHas('tags', [
+            'name' => 'Priority',
+            'name_spanish' => 'Priority',
+            'type' => 'contact',
+            'created_by' => $actor->id,
+        ]);
+        $this->assertDatabaseHas('contact_tags', [
+            'contact_id' => $contactId,
+            'tag_id' => $vip->id,
+        ]);
+
+        $this->actingAsApi($actor)
+            ->getJson("/api/contact/{$contactId}")
+            ->assertOk()
+            ->assertJsonPath('data.tags.0.name', 'Priority')
+            ->assertJsonPath('data.tags.0.type', 'contact')
+            ->assertJsonPath('data.tags.1.name', 'VIP')
+            ->assertJsonPath('data.tags.1.name_spanish', 'VIP');
+    }
+
+    public function test_update_replaces_contact_tags_only_when_the_key_is_present(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        $vip = Tag::query()->where('name', 'VIP')->where('type', 'contact')->firstOrFail();
+        $partner = Tag::query()->where('name', 'Partner')->where('type', 'contact')->firstOrFail();
+
+        $create = $this->actingAsApi($actor)->postJson('/api/contact', [
+            ...$this->requiredContactPayload('company'),
+            'name' => 'Tagged company',
+            'tags' => ['VIP', 'Partner'],
+        ]);
+
+        $contactId = $create->json('data.id');
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$contactId}", ['name' => 'Renamed company'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Renamed company');
+
+        $this->assertDatabaseHas('contact_tags', [
+            'contact_id' => $contactId,
+            'tag_id' => $vip->id,
+        ]);
+        $this->assertDatabaseHas('contact_tags', [
+            'contact_id' => $contactId,
+            'tag_id' => $partner->id,
+        ]);
+
+        $replaced = $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$contactId}", [
+                'tags' => ['Partner'],
+            ]);
+
+        $replaced->assertOk();
+        $this->assertSame(['Partner'], collect($replaced->json('data.tags'))->pluck('name')->all());
+        $this->assertDatabaseMissing('contact_tags', [
+            'contact_id' => $contactId,
+            'tag_id' => $vip->id,
+        ]);
+        $this->assertDatabaseHas('contact_tags', [
+            'contact_id' => $contactId,
+            'tag_id' => $partner->id,
+        ]);
+    }
+
     public function test_it_rejects_invalid_event_type(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
 
         $this->actingAsApi($actor)
             ->postJson('/api/contact', [

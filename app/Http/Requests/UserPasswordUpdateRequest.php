@@ -33,7 +33,8 @@ class UserPasswordUpdateRequest extends FormRequest
             return false;
         }
 
-        return $this->user()?->id === $user->id || $this->user()?->role === 'admin';
+        return $this->user()?->id === $user->id
+            || (bool) $this->user()?->hasPermission('PUT_USER_ID_PASSWORD');
     }
 
     /**

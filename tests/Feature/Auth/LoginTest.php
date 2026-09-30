@@ -58,7 +58,7 @@ class LoginTest extends TestCase
                 'token',
                 'token_type',
                 'expires_in',
-                'user' => ['id', 'name', 'login', 'role', 'job_title', 'email', 'last_login', 'light_mode', 'notes', 'language', 'image_profile'],
+                'user' => ['id', 'name', 'login', 'role', 'job_title', 'email', 'last_login', 'light_mode', 'notes', 'language', 'image_profile', 'permissions'],
             ]);
 
         $this->assertNotEmpty($response->json('token'));

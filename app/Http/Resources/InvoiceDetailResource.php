@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class InvoiceDetailResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'slug' => $this->slug,
+            'sale_id' => $this->sale_id,
+            'sale_slug' => $this->whenLoaded('sale', fn () => $this->sale?->slug),
+            'contact_id' => $this->contact_id,
+            'quote_id' => $this->quote_id,
+            'invoice_date' => $this->invoice_date,
+            'due_date' => $this->due_date,
+            'status_id' => $this->status_id,
+            'currency_id' => $this->currency_id,
+            'exchange_rate' => $this->exchange_rate,
+            'subtotal' => $this->subtotal,
+            'discount' => $this->discount,
+            'discount_type' => $this->discount_type?->value,
+            'tax' => $this->tax,
+            'total' => $this->total,
+            'notes' => $this->notes,
+            'created_by' => $this->created_by,
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
+            'deleted_at' => $this->deleted_at,
+            'sale' => new SaleRelatedResource($this->whenLoaded('sale')),
+            'contact' => new ContactRelatedResource($this->whenLoaded('contact')),
+            'status' => new StatusResource($this->whenLoaded('status')),
+            'currency' => new CurrencyResource($this->whenLoaded('currency')),
+            'quote' => new QuoteListResource($this->whenLoaded('quote')),
+            'items' => InvoiceItemResource::collection($this->whenLoaded('items')),
+            'created_by_user' => $this->whenLoaded('createdBy', fn () => [
+                'id' => $this->createdBy?->id,
+                'name' => $this->createdBy?->name,
+                'login' => $this->createdBy?->login,
+            ]),
+        ];
+    }
+}

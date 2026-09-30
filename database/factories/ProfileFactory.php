@@ -13,7 +13,7 @@ class ProfileFactory extends Factory
     public function definition(): array
     {
         return [
-            'slug' => fake()->unique()->slug(2),
+            'slug' => 'test-'.fake()->unique()->slug(2),
             'name' => fake()->unique()->words(2, true),
             'description' => fake()->optional()->sentence(),
         ];

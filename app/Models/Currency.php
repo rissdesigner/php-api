@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Currency extends Model
+{
+    public $timestamps = false;
+
+    protected $fillable = [
+        'slug',
+        'name',
+        'rate',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'rate' => 'decimal:6',
+        ];
+    }
+
+    public function countries(): HasMany
+    {
+        return $this->hasMany(Country::class);
+    }
+
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class);
+    }
+}

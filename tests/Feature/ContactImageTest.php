@@ -22,7 +22,7 @@ class ContactImageTest extends TestCase
 
     public function test_it_stores_a_profile_image(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create();
         $path = $this->imagePath($contact, 'jpg');
 
@@ -41,7 +41,7 @@ class ContactImageTest extends TestCase
 
     public function test_it_replaces_and_deletes_the_previous_image(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create();
         $oldPath = $this->imagePath($contact, 'jpg');
         $newPath = $this->imagePath($contact, 'png');
@@ -67,7 +67,7 @@ class ContactImageTest extends TestCase
 
     public function test_it_rejects_non_image_files(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create();
 
         $this->actingAsApi($actor)
@@ -80,7 +80,7 @@ class ContactImageTest extends TestCase
 
     public function test_it_rejects_images_larger_than_two_megabytes(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create();
 
         $this->actingAsApi($actor)
@@ -93,7 +93,7 @@ class ContactImageTest extends TestCase
 
     public function test_it_deletes_the_profile_image(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create();
         $path = $this->imagePath($contact, 'jpg');
 
@@ -114,7 +114,7 @@ class ContactImageTest extends TestCase
 
     public function test_destroy_deletes_the_stored_image(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create();
         $path = $this->imagePath($contact, 'jpg');
 

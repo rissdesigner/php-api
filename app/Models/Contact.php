@@ -32,7 +32,10 @@ class Contact extends Model
         'company_id',
         'country_id',
         'contact_business_id',
-        'contact_status_id',
+        'status_id',
+        'currency_id',
+        'contact_origin_id',
+        'score',
         'image_profile',
         'notes',
         'language',
@@ -44,6 +47,7 @@ class Contact extends Model
     {
         return [
             'client_at' => 'datetime',
+            'score' => 'integer',
             'language' => Language::class,
             'contact_method' => ContactMethod::class,
         ];
@@ -69,12 +73,13 @@ class Contact extends Model
                     'user',
                     fn (Builder $user) => $user->whereLike('name', '%'.$this->escapeLike((string) $value).'%')
                 ),
-                'type', 'language', 'contact_method', 'contact_business_id', 'contact_status_id' => $this->constrainExactOrIn(
+                'type', 'language', 'contact_method', 'contact_business_id', 'status_id', 'score', 'user_id' => $this->constrainExactOrIn(
                     $query,
                     'contacts.'.$column,
                     (string) $value
                 ),
-                'user_id', 'company_id', 'country_id', 'updated_by' => $query->where('contacts.'.$column, $value),
+                'client' => $this->constrainClientType($query, (string) $value),
+                'company_id', 'country_id', 'updated_by' => $query->where('contacts.'.$column, $value),
                 'id' => $this->constrainByRefId($query, (string) $value),
                 'client_at', 'created_at', 'updated_at' => $this->constrainDateRange($query, 'contacts.'.$column, (string) $value),
                 'address_name' => $this->constrainByAddressName($query, (string) $value),
@@ -125,7 +130,7 @@ class Contact extends Model
         $sortable = [
             'id', 'name', 'type', 'email', 'job_title', 'tax_id', 'description',
             'client_at', 'user_id', 'company_id', 'country_id', 'contact_business_id',
-            'contact_status_id', 'language', 'contact_method', 'updated_by', 'created_at', 'updated_at',
+            'status_id', 'currency_id', 'contact_origin_id', 'score', 'language', 'contact_method', 'updated_by', 'created_at', 'updated_at',
         ];
 
         if (! in_array($column, $sortable, true)) {
@@ -135,6 +140,41 @@ class Contact extends Model
         }
 
         $query->orderBy('contacts.'.$column, $direction);
+    }
+
+    /**
+     * @param  Builder<Contact>  $query
+     */
+    /**
+     * @param  Builder<Contact>  $query
+     */
+    private function constrainClientType(Builder $query, string $value): void
+    {
+        $values = array_map(
+            static fn (string $part): string => strtolower($part),
+            $this->csvValues($value),
+        );
+
+        if ($values === []) {
+            return;
+        }
+
+        $hasProspect = in_array('prospect', $values, true);
+        $hasClient = in_array('client', $values, true);
+
+        if ($hasProspect && $hasClient) {
+            return;
+        }
+
+        if ($hasProspect) {
+            $query->whereNull('contacts.client_at');
+
+            return;
+        }
+
+        if ($hasClient) {
+            $query->whereNotNull('contacts.client_at');
+        }
     }
 
     /**
@@ -333,7 +373,32 @@ class Contact extends Model
 
     public function status(): BelongsTo
     {
-        return $this->belongsTo(ContactStatus::class, 'contact_status_id');
+        return $this->belongsTo(Status::class, 'status_id');
+    }
+
+    public function currency(): BelongsTo
+    {
+        return $this->belongsTo(Currency::class);
+    }
+
+    public function contactOrigin(): BelongsTo
+    {
+        return $this->belongsTo(ContactOrigin::class);
+    }
+
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class, 'contact_tags')->orderBy('tags.name');
+    }
+
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class);
+    }
+
+    public function opportunities(): HasMany
+    {
+        return $this->hasMany(Opportunity::class);
     }
 
     public function company(): BelongsTo
@@ -344,6 +409,11 @@ class Contact extends Model
     public function contacts(): HasMany
     {
         return $this->hasMany(Contact::class, 'company_id');
+    }
+
+    public function primaryContact(): HasOne
+    {
+        return $this->hasOne(Contact::class, 'company_id')->oldestOfMany();
     }
 
     public function updatedBy(): BelongsTo

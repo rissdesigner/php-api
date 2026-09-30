@@ -24,7 +24,7 @@ class ContactSeederTest extends TestCase
         $this->assertGreaterThan(0, Contact::query()->where('type', 'person')->count());
         $this->assertGreaterThan(0, Contact::query()->whereNotNull('client_at')->count());
         $this->assertGreaterThan(0, Contact::query()->whereNull('client_at')->count());
-        $this->assertGreaterThan(1, Contact::query()->distinct()->count('contact_status_id'));
+        $this->assertGreaterThan(1, Contact::query()->distinct()->count('status_id'));
     }
 
     public function test_seeded_users_and_contacts_fill_demo_fields(): void
@@ -40,7 +40,7 @@ class ContactSeederTest extends TestCase
 
         Contact::query()->each(function (Contact $contact): void {
             $this->assertNotNull($contact->notes);
-            $this->assertNotNull($contact->contact_status_id);
+            $this->assertNotNull($contact->status_id);
             $this->assertNull($contact->image_profile);
             $this->assertSame(1, $contact->phones()->where('main', true)->count());
             $this->assertSame(1, $contact->mainAddress()->count());

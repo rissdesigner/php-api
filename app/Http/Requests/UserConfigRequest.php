@@ -23,7 +23,8 @@ class UserConfigRequest extends FormRequest
             return false;
         }
 
-        return $this->user()?->id === $user->id || $this->user()?->role === 'admin';
+        return $this->user()?->id === $user->id
+            || (bool) $this->user()?->hasPermission('POST_USER_ID_CONFIG');
     }
 
     /**

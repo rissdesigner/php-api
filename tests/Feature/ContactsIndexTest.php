@@ -8,9 +8,9 @@ use App\Models\Address;
 use App\Models\Contact;
 use App\Models\ContactBusiness;
 use App\Models\ContactPhone;
-use App\Models\ContactStatus;
 use App\Models\Country;
 use App\Models\State;
+use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -21,7 +21,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_default_to_id_ascending_and_twenty_per_page(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         Contact::factory()->count(21)->create(['user_id' => $auth->id]);
 
         $response = $this->withToken($auth->createToken('api')->plainTextToken)
@@ -41,7 +41,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_can_be_sorted_by_name_ascending_and_descending(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'Zulu']);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'Alpha']);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'Mike']);
@@ -59,7 +59,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_reject_disallowed_sort_and_filter_columns(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
         $token = $user->createToken('api')->plainTextToken;
 
         $this->withToken($token)->getJson('/api/contacts?sort=password')->assertUnprocessable();
@@ -70,7 +70,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_filter_name_and_email_are_partial(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         Contact::factory()->create([
             'user_id' => $auth->id,
             'name' => 'Ana Lopez',
@@ -92,7 +92,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_filter_type_is_exact(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         Contact::factory()->company()->create(['user_id' => $auth->id, 'name' => 'Acme']);
         Contact::factory()->person()->create(['user_id' => $auth->id, 'name' => 'Jane']);
 
@@ -107,7 +107,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_can_filter_and_sort_by_related_user(): void
     {
-        $auth = User::factory()->create(['login' => 'auth', 'name' => 'Auth']);
+        $auth = User::factory()->create(['login' => 'auth', 'name' => 'Auth', 'role' => 'admin']);
         $ownerA = User::factory()->create(['login' => 'alice', 'name' => 'Alice Owner']);
         $ownerB = User::factory()->create(['login' => 'bob', 'name' => 'Bob Owner']);
         Contact::factory()->create(['user_id' => $ownerA->id, 'name' => 'Contact A']);
@@ -129,7 +129,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_combine_filter_sort_and_pagination(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'Ana Z']);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'Ana A']);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'Ana M']);
@@ -148,7 +148,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_customers_apply_the_same_filters_and_sort_without_including_non_clients(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'Ana Client', 'client_at' => now()]);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'Ana Prospect', 'client_at' => null]);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'Zed Client', 'client_at' => now()]);
@@ -171,7 +171,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_filter_type_language_and_method_support_csv(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         Contact::factory()->company()->create([
             'user_id' => $auth->id,
             'name' => 'Acme',
@@ -208,33 +208,33 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_filter_business_and_status_support_csv(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         $businessA = ContactBusiness::query()->where('code', 'persona_fisica')->firstOrFail();
         $businessB = ContactBusiness::query()->where('code', 'individual')->firstOrFail();
-        $new = ContactStatus::query()->where('code', 'new')->firstOrFail();
-        $won = ContactStatus::query()->where('code', 'won')->firstOrFail();
-        $lost = ContactStatus::query()->where('code', 'lost')->firstOrFail();
+        $new = Status::query()->where('code', 'CN_NEW')->firstOrFail();
+        $client = Status::query()->where('code', 'CN_CLIENT')->firstOrFail();
+        $lost = Status::query()->where('code', 'CN_LOST')->firstOrFail();
 
         Contact::factory()->person()->create([
             'user_id' => $auth->id,
             'name' => 'Alpha',
             'country_id' => $businessA->country_id,
             'contact_business_id' => $businessA->id,
-            'contact_status_id' => $new->id,
+            'status_id' => $new->id,
         ]);
         Contact::factory()->person()->create([
             'user_id' => $auth->id,
             'name' => 'Bravo',
             'country_id' => $businessB->country_id,
             'contact_business_id' => $businessB->id,
-            'contact_status_id' => $won->id,
+            'status_id' => $client->id,
         ]);
         Contact::factory()->person()->create([
             'user_id' => $auth->id,
             'name' => 'Skip',
             'country_id' => $businessA->country_id,
             'contact_business_id' => $businessA->id,
-            'contact_status_id' => $lost->id,
+            'status_id' => $lost->id,
         ]);
         $token = $auth->createToken('api')->plainTextToken;
 
@@ -242,7 +242,7 @@ class ContactsIndexTest extends TestCase
             '/api/contacts?filter[contact_business_id]='.$businessA->id.','.$businessB->id
         );
         $byStatus = $this->withToken($token)->getJson(
-            '/api/contacts?filter[contact_status_id]='.$new->id.','.$won->id
+            '/api/contacts?filter[status_id]='.$new->id.','.$client->id
         );
 
         $byBusiness->assertOk();
@@ -254,7 +254,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_filter_client_at_supports_inclusive_range(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'start', 'client_at' => '2026-08-01 00:00:00']);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'end', 'client_at' => '2026-08-31 23:00:00']);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'before', 'client_at' => '2026-07-31 23:59:59']);
@@ -273,7 +273,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_can_filter_and_sort_by_company_name(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         $acme = Contact::factory()->company()->create(['user_id' => $auth->id, 'name' => 'Acme Inc']);
         $zeta = Contact::factory()->company()->create(['user_id' => $auth->id, 'name' => 'Zeta Corp']);
         Contact::factory()->person()->create([
@@ -306,7 +306,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_can_filter_and_sort_by_address_name_and_phone(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         $mexico = Country::query()->where('code', 'MX')->firstOrFail();
         $usa = Country::query()->where('code', 'US')->firstOrFail();
 
@@ -376,7 +376,7 @@ class ContactsIndexTest extends TestCase
 
     public function test_contacts_filter_id_accepts_numeric_and_ref_prefix(): void
     {
-        $auth = User::factory()->create();
+        $auth = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create(['user_id' => $auth->id, 'name' => 'Target']);
         Contact::factory()->create(['user_id' => $auth->id, 'name' => 'Other']);
         $token = $auth->createToken('api')->plainTextToken;
@@ -390,5 +390,22 @@ class ContactsIndexTest extends TestCase
                 ->assertJsonPath('data.0.ref', 'CON-'.$contact->id)
                 ->assertJsonPath('data.0.name', 'Target');
         }
+    }
+
+    public function test_contacts_allow_up_to_two_hundred_per_page(): void
+    {
+        $auth = User::factory()->create(['role' => 'admin']);
+        Contact::factory()->count(205)->create(['user_id' => $auth->id]);
+        $token = $auth->createToken('api')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/contacts?per_page=200')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 200)
+            ->assertJsonCount(200, 'data');
+
+        $this->withToken($token)
+            ->getJson('/api/contacts?per_page=201')
+            ->assertUnprocessable();
     }
 }

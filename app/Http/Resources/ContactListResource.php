@@ -29,18 +29,23 @@ class ContactListResource extends JsonResource
             'company_name' => $this->company?->name,
             'country_id' => $this->country_id,
             'contact_business_id' => $this->contact_business_id,
-            'contact_status_id' => $this->contact_status_id,
+            'status_id' => $this->status_id,
+            'score' => $this->score,
             'image_profile' => $this->image_profile,
             'notes' => $this->notes,
             'language' => $this->language?->value,
             'contact_method' => $this->contact_method?->value,
             'address_name' => $this->mainAddressName(),
             'phone' => $this->mainPhoneNumber(),
+            'phone_type' => $this->mainPhoneType(),
+            'primary_contact_name' => $this->type === 'company'
+                ? $this->whenLoaded('primaryContact', fn () => $this->primaryContact?->name)
+                : null,
             'updated_by' => $this->updated_by,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
             'business' => new ContactBusinessResource($this->whenLoaded('business')),
-            'status' => new ContactStatusResource($this->whenLoaded('status')),
+            'status' => new StatusResource($this->whenLoaded('status')),
             'summary' => [
                 'addresses' => $this->addresses_count,
                 'phones' => $this->phones_count,
@@ -83,5 +88,12 @@ class ContactListResource extends JsonResource
         }
 
         return '('.$code.') '.$phone->phone;
+    }
+
+    private function mainPhoneType(): ?string
+    {
+        $phone = $this->relationLoaded('mainPhone') ? $this->mainPhone : null;
+
+        return $phone?->type;
     }
 }

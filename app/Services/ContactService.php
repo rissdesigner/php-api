@@ -3,14 +3,18 @@
 namespace App\Services;
 
 use App\Enums\Language;
+use App\Enums\LogPriority;
+use App\Enums\LogVisibility;
+use App\Enums\TagType;
 use App\Models\Address;
 use App\Models\Contact;
 use App\Models\ContactAddress;
 use App\Models\ContactBusiness;
 use App\Models\ContactEvent;
+use App\Models\ContactLog;
 use App\Models\ContactPhone;
-use App\Models\ContactStatus;
 use App\Models\Event;
+use App\Models\Status;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +23,8 @@ use Illuminate\Validation\ValidationException;
 
 class ContactService
 {
+    public function __construct(private OpportunityService $opportunities) {}
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -91,6 +97,37 @@ class ContactService
         });
     }
 
+    public function updateStatus(Contact $contact, int $statusId, User $actor): Contact
+    {
+        return DB::transaction(function () use ($contact, $statusId, $actor): Contact {
+            $previous = $contact->status;
+            $next = Status::query()->findOrFail($statusId);
+
+            if ($contact->status_id === $statusId) {
+                return $contact;
+            }
+
+            $contact->update([
+                'status_id' => $statusId,
+                'updated_by' => $actor->id,
+            ]);
+
+            $oldName = $previous?->localizedName($actor->language) ?? '-';
+            $newName = $next->localizedName($actor->language);
+
+            ContactLog::query()->create([
+                'contact_id' => $contact->id,
+                'name' => "{$oldName} => {$newName}",
+                'type' => LogVisibility::Public,
+                'priority' => LogPriority::Medium,
+                'created_by' => $actor->id,
+                'updated_by' => $actor->id,
+            ]);
+
+            return $contact->fresh();
+        });
+    }
+
     private function deleteStoredImage(Contact $contact): void
     {
         if ($contact->image_profile) {
@@ -107,7 +144,7 @@ class ContactService
         $attributes = ['updated_by' => $actor->id];
         $fields = [
             'name', 'type', 'email', 'job_title', 'tax_id', 'description', 'client_at',
-            'company_id', 'country_id', 'contact_business_id', 'contact_status_id',
+            'company_id', 'country_id', 'contact_business_id', 'status_id', 'score',
             'notes', 'language', 'contact_method',
         ];
 
@@ -121,8 +158,8 @@ class ContactService
             $attributes['user_id'] = $data['user_id'] ?? $actor->id;
         }
 
-        if ($creating && ! array_key_exists('contact_status_id', $data)) {
-            $attributes['contact_status_id'] = ContactStatus::query()->where('code', 'new')->value('id');
+        if ($creating && ! array_key_exists('status_id', $data)) {
+            $attributes['status_id'] = Status::query()->where('code', 'CN_NEW')->value('id');
         }
 
         return $attributes;
@@ -147,6 +184,10 @@ class ContactService
 
         if (array_key_exists('contacts', $data)) {
             $this->syncRelatedContacts($contact, $data['contacts'], $actor);
+        }
+
+        if (array_key_exists('tags', $data)) {
+            $this->opportunities->syncTags($contact, $data['tags'], $actor, TagType::Contact);
         }
     }
 
@@ -222,7 +263,7 @@ class ContactService
             'language' => $contact->language ?? Language::English,
             'contact_method' => $contact->contact_method,
             'user_id' => $contact->user_id,
-            'contact_status_id' => ContactStatus::query()->where('code', 'new')->value('id'),
+            'status_id' => Status::query()->where('code', 'CN_NEW')->value('id'),
             'contact_business_id' => $businessId,
             'updated_by' => $actor->id,
         ])->id;

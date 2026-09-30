@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CheckApiPermission;
 use App\Http\Middleware\SetApiLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -15,6 +16,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(prepend: [
             SetApiLocale::class,
+        ]);
+        $middleware->alias([
+            'permission' => CheckApiPermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

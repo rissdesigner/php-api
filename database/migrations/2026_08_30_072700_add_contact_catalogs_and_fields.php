@@ -1,8 +1,8 @@
 <?php
 
 use Database\Seeders\ContactBusinessSeeder;
-use Database\Seeders\ContactStatusSeeder;
 use Database\Seeders\CountrySeeder;
+use Database\Seeders\StatusSeeder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -35,7 +35,7 @@ return new class extends Migration
             $table->unique(['country_id', 'code']);
         });
 
-        (new ContactStatusSeeder)->run();
+        (new StatusSeeder)->run();
         (new ContactBusinessSeeder)->run();
 
         Schema::table('contacts', function (Blueprint $table) {

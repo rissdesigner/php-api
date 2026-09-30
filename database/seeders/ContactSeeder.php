@@ -6,9 +6,9 @@ use App\Enums\Language;
 use App\Models\Address;
 use App\Models\Contact;
 use App\Models\ContactPhone;
-use App\Models\ContactStatus;
 use App\Models\Country;
 use App\Models\State;
+use App\Models\Status;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
@@ -20,7 +20,7 @@ class ContactSeeder extends Seeder
         $users = User::query()->get();
         $countries = Country::query()->get();
         $states = State::query()->get()->groupBy('country_id');
-        $statusIds = ContactStatus::query()->pluck('id');
+        $statusIds = Status::query()->where('type', 'contact')->pluck('id');
 
         $companies = $this->createContacts($users, $statusIds, 20, 'company');
         $this->createContacts($users, $statusIds, 30, 'person', $companies);
@@ -71,7 +71,7 @@ class ContactSeeder extends Seeder
                     'company_id' => $companyId,
                     'notes' => fake()->paragraph(),
                     'language' => fake()->randomElement(Language::cases()),
-                    'contact_status_id' => $statusIds->random(),
+                    'status_id' => $statusIds->random(),
                     'client_at' => fake()->boolean(40) ? fake()->dateTimeBetween('-2 years') : null,
                 ];
             })

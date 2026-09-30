@@ -21,7 +21,7 @@ class UserImageTest extends TestCase
 
     public function test_it_stores_a_profile_image(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $user = User::factory()->create();
         $path = $this->imagePath($user, 'jpg');
 
@@ -40,7 +40,7 @@ class UserImageTest extends TestCase
 
     public function test_it_replaces_and_deletes_the_previous_image(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $user = User::factory()->create();
         $oldPath = $this->imagePath($user, 'jpg');
         $newPath = $this->imagePath($user, 'png');
@@ -66,7 +66,7 @@ class UserImageTest extends TestCase
 
     public function test_it_rejects_non_image_files(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $user = User::factory()->create();
 
         $this->actingAsApi($actor)
@@ -79,7 +79,7 @@ class UserImageTest extends TestCase
 
     public function test_it_rejects_images_larger_than_two_megabytes(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $user = User::factory()->create();
 
         $this->actingAsApi($actor)
@@ -92,7 +92,7 @@ class UserImageTest extends TestCase
 
     public function test_it_deletes_the_profile_image(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $user = User::factory()->create();
         $path = $this->imagePath($user, 'jpg');
 
@@ -113,7 +113,7 @@ class UserImageTest extends TestCase
 
     public function test_destroy_deletes_the_stored_image(): void
     {
-        $actor = User::factory()->create();
+        $actor = User::factory()->create(['role' => 'admin']);
         $user = User::factory()->create();
         $path = $this->imagePath($user, 'jpg');
 

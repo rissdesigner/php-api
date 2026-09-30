@@ -3,8 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\ContactBusiness;
-use App\Models\ContactStatus;
+use App\Models\ContactOrigin;
 use App\Models\Country;
+use App\Models\Currency;
+use App\Models\LostReason;
+use App\Models\PaymentMethod;
+use App\Models\Status;
+use App\Models\Tax;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -18,7 +23,13 @@ class ContactCatalogsTest extends TestCase
         $this->assertSame(2, Country::query()->count());
         $this->assertTrue(Country::query()->where('code', 'MX')->exists());
         $this->assertTrue(Country::query()->where('code', 'US')->exists());
-        $this->assertSame(12, ContactStatus::query()->count());
+        $this->assertSame(32, Status::query()->count());
+        $this->assertSame(2, Currency::query()->count());
+        $this->assertSame(7, ContactOrigin::query()->count());
+        $this->assertSame(6, LostReason::query()->count());
+        $this->assertSame(4, PaymentMethod::query()->count());
+        $this->assertSame(2, Tax::query()->count());
+        $this->assertTrue(Country::query()->where('code', 'MX')->whereNotNull('currency_id')->exists());
         $this->assertSame(10, ContactBusiness::query()->count());
         $this->assertSame(3, ContactBusiness::query()->whereHas('country', fn ($query) => $query->where('code', 'MX'))->count());
         $this->assertSame(7, ContactBusiness::query()->whereHas('country', fn ($query) => $query->where('code', 'US'))->count());
@@ -27,12 +38,13 @@ class ContactCatalogsTest extends TestCase
     public function test_catalog_routes_require_authentication(): void
     {
         $this->getJson('/api/contact-businesses')->assertUnauthorized();
-        $this->getJson('/api/contact-statuses')->assertUnauthorized();
+        $this->getJson('/api/statuses')->assertUnauthorized();
+        $this->getJson('/api/statuses/contact')->assertUnauthorized();
     }
 
     public function test_it_lists_contact_businesses_filtered_by_country_and_type(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
         $mexico = Country::query()->where('code', 'MX')->firstOrFail();
 
         $response = $this->withToken($user->createToken('api')->plainTextToken)
@@ -46,17 +58,35 @@ class ContactCatalogsTest extends TestCase
         }
     }
 
-    public function test_it_lists_contact_statuses_sorted_by_order(): void
+    public function test_it_lists_statuses_by_type_without_pagination(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'admin']);
 
         $response = $this->withToken($user->createToken('api')->plainTextToken)
-            ->getJson('/api/contact-statuses');
+            ->getJson('/api/statuses/contact');
 
         $response->assertOk()
-            ->assertJsonCount(12, 'data')
-            ->assertJsonPath('data.0.code', 'new')
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('data.0.code', 'CN_NEW')
             ->assertJsonPath('data.0.order', 1)
-            ->assertJsonPath('data.7.code', 'client');
+            ->assertJsonPath('data.0.color', '#3B82F6')
+            ->assertJsonPath('data.0.type', 'contact')
+            ->assertJsonPath('data.0.status', 'active')
+            ->assertJsonPath('data.5.code', 'CN_CLIENT')
+            ->assertJsonPath('data.5.status', 'completed');
+    }
+
+    public function test_it_lists_statuses_paginated_for_administration(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+
+        $response = $this->withToken($user->createToken('api')->plainTextToken)
+            ->getJson('/api/statuses');
+
+        $response->assertOk()
+            ->assertJsonCount(20, 'data')
+            ->assertJsonPath('data.0.code', 'CN_NEW')
+            ->assertJsonPath('meta.per_page', 20)
+            ->assertJsonPath('meta.total', 32);
     }
 }

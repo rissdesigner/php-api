@@ -24,6 +24,7 @@ class UserResource extends JsonResource
             'notes' => $this->notes,
             'language' => $this->language?->value,
             'image_profile' => $this->image_profile,
+            'permissions' => $this->effectivePermissionSlugs(),
         ];
     }
 }

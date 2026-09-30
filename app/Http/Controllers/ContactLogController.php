@@ -79,7 +79,7 @@ class ContactLogController extends Controller
         $actor = $request->user();
         $this->ensureBelongsToContact($contact, $log);
         $this->ensureVisible($log, $actor);
-        $this->ensureEditable($log, $actor);
+        $this->ensureEditable($log, $actor, 'POST_CONTACT_ID_LOG');
 
         $log = $this->logs->update($log, $request->validated(), $actor);
 
@@ -92,7 +92,7 @@ class ContactLogController extends Controller
         $actor = $request->user();
         $this->ensureBelongsToContact($contact, $log);
         $this->ensureVisible($log, $actor);
-        $this->ensureEditable($log, $actor);
+        $this->ensureEditable($log, $actor, 'DELETE_CONTACT_ID_LOG_ID');
 
         $this->logs->destroy($log, $actor);
 
@@ -204,9 +204,9 @@ class ContactLogController extends Controller
         }
     }
 
-    private function ensureEditable(ContactLog $log, User $actor): void
+    private function ensureEditable(ContactLog $log, User $actor, string $slug): void
     {
-        if ($log->created_by === $actor->id || $actor->role === 'admin') {
+        if ($log->created_by === $actor->id || $actor->hasPermission($slug)) {
             return;
         }
 

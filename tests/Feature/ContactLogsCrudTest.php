@@ -40,14 +40,14 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_it_creates_updates_and_deletes_a_contact_log(): void
     {
-        $actor = User::factory()->create(['language' => Language::English]);
+        $actor = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $contact = Contact::factory()->create();
 
         $create = $this->actingAsApi($actor)->postJson("/api/contact/{$contact->id}/log", [
             'name' => 'Follow up call',
             'type' => LogVisibility::Public->value,
             'priority' => LogPriority::High->value,
-            'rate' => 4,
+            'score' => 4,
             'description' => 'Short summary',
             'comment' => 'Detailed notes about the contact.',
         ]);
@@ -56,7 +56,7 @@ class ContactLogsCrudTest extends TestCase
             ->assertJsonPath('data.name', 'Follow up call')
             ->assertJsonPath('data.type', 'public')
             ->assertJsonPath('data.priority', 'high')
-            ->assertJsonPath('data.rate', 4)
+            ->assertJsonPath('data.score', 4)
             ->assertJsonPath('data.created_by', $actor->id);
 
         $logId = $create->json('data.id');
@@ -83,7 +83,7 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_owner_sees_public_and_own_private_contact_logs(): void
     {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create();
 
         ContactLog::factory()->create([
@@ -108,8 +108,8 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_other_user_sees_only_public_contact_logs(): void
     {
-        $owner = User::factory()->create();
-        $other = User::factory()->create();
+        $owner = User::factory()->create(['role' => 'admin']);
+        $other = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create();
 
         ContactLog::factory()->create([
@@ -135,8 +135,8 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_private_log_is_hidden_from_other_users_on_show(): void
     {
-        $owner = User::factory()->create();
-        $other = User::factory()->create();
+        $owner = User::factory()->create(['role' => 'admin']);
+        $other = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create();
 
         $log = ContactLog::factory()->create([
@@ -152,7 +152,7 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_it_creates_a_reply_with_valid_parent(): void
     {
-        $actor = User::factory()->create(['language' => Language::English]);
+        $actor = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $contact = Contact::factory()->create();
         $parent = ContactLog::factory()->create(['contact_id' => $contact->id]);
 
@@ -169,7 +169,7 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_it_rejects_invalid_parent_for_contact(): void
     {
-        $actor = User::factory()->create(['language' => Language::English]);
+        $actor = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $contact = Contact::factory()->create();
         $otherContact = Contact::factory()->create();
         $foreignParent = ContactLog::factory()->create(['contact_id' => $otherContact->id]);
@@ -187,7 +187,7 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_it_stores_and_deletes_attachments(): void
     {
-        $actor = User::factory()->create(['language' => Language::English]);
+        $actor = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $contact = Contact::factory()->create();
         $log = ContactLog::factory()->create([
             'contact_id' => $contact->id,
@@ -218,7 +218,7 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_it_upserts_and_removes_reactions(): void
     {
-        $actor = User::factory()->create(['language' => Language::English]);
+        $actor = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $contact = Contact::factory()->create();
         $log = ContactLog::factory()->create([
             'contact_id' => $contact->id,
@@ -256,7 +256,7 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_log_from_other_contact_returns_not_found(): void
     {
-        $actor = User::factory()->create(['language' => Language::English]);
+        $actor = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $contact = Contact::factory()->create();
         $otherContact = Contact::factory()->create();
         $log = ContactLog::factory()->create(['contact_id' => $otherContact->id]);
@@ -268,7 +268,7 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_non_owner_cannot_update_or_delete_public_log(): void
     {
-        $author = User::factory()->create(['language' => Language::English]);
+        $author = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $other = User::factory()->create(['language' => Language::English]);
         $contact = Contact::factory()->create();
         $log = ContactLog::factory()->create([
@@ -290,7 +290,7 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_admin_can_update_and_delete_another_users_public_log(): void
     {
-        $author = User::factory()->create(['language' => Language::English]);
+        $author = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $admin = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $contact = Contact::factory()->create();
         $log = ContactLog::factory()->create([
@@ -314,8 +314,8 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_private_reply_is_hidden_from_other_users(): void
     {
-        $author = User::factory()->create();
-        $other = User::factory()->create();
+        $author = User::factory()->create(['role' => 'admin']);
+        $other = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create();
 
         $parent = ContactLog::factory()->create([
@@ -345,7 +345,7 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_viewer_reaction_is_null_in_list_without_reaction(): void
     {
-        $actor = User::factory()->create(['language' => Language::English]);
+        $actor = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $contact = Contact::factory()->create();
         ContactLog::factory()->create([
             'contact_id' => $contact->id,
@@ -361,7 +361,7 @@ class ContactLogsCrudTest extends TestCase
 
     public function test_it_lists_reactions_by_type(): void
     {
-        $author = User::factory()->create(['language' => Language::English]);
+        $author = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
         $liker = User::factory()->create(['language' => Language::English, 'name' => 'Anna Kendrick', 'login' => 'anna']);
         $disliker = User::factory()->create(['language' => Language::English]);
         $contact = Contact::factory()->create();
