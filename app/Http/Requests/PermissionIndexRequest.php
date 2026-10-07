@@ -4,6 +4,11 @@ namespace App\Http\Requests;
 
 class PermissionIndexRequest extends PaginatedIndexRequest
 {
+    protected function defaultSort(): string
+    {
+        return 'id';
+    }
+
     /**
      * @return list<string>
      */

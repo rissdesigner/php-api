@@ -29,17 +29,27 @@ class InvoiceDetailResource extends JsonResource
             'discount_type' => $this->discount_type?->value,
             'tax' => $this->tax,
             'total' => $this->total,
+            'paid_amount' => $this->paidAmount(),
+            'balance' => $this->balance(),
             'notes' => $this->notes,
             'created_by' => $this->created_by,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
             'deleted_at' => $this->deleted_at,
-            'sale' => new SaleRelatedResource($this->whenLoaded('sale')),
+            'sale' => $this->whenLoaded('sale', fn () => $this->sale === null ? null : [
+                'id' => $this->sale->id,
+                'slug' => $this->sale->slug,
+                'opportunity' => $this->sale->relationLoaded('opportunity')
+                    ? $this->sale->opportunity?->only(['id', 'slug'])
+                    : null,
+            ]),
             'contact' => new ContactRelatedResource($this->whenLoaded('contact')),
             'status' => new StatusResource($this->whenLoaded('status')),
             'currency' => new CurrencyResource($this->whenLoaded('currency')),
             'quote' => new QuoteListResource($this->whenLoaded('quote')),
             'items' => InvoiceItemResource::collection($this->whenLoaded('items')),
+            'attachments' => InvoiceAttachmentResource::collection($this->whenLoaded('attachments')),
+            'payments' => PaymentResource::collection($this->whenLoaded('payments')),
             'created_by_user' => $this->whenLoaded('createdBy', fn () => [
                 'id' => $this->createdBy?->id,
                 'name' => $this->createdBy?->name,

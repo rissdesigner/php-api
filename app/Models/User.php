@@ -39,6 +39,7 @@ class User extends Authenticatable
         'job_title',
         'image_profile',
         'updated_by',
+        'deleted_reason',
     ];
 
     /**

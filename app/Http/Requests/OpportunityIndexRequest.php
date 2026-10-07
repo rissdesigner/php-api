@@ -5,17 +5,6 @@ namespace App\Http\Requests;
 class OpportunityIndexRequest extends PaginatedIndexRequest
 {
     /**
-     * @return array<string, mixed>
-     */
-    public function rules(): array
-    {
-        $rules = parent::rules();
-        $rules['per_page'] = ['sometimes', 'integer', 'min:1', 'max:500'];
-
-        return $rules;
-    }
-
-    /**
      * @return list<string>
      */
     protected function allowedColumns(): array

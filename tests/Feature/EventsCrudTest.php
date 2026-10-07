@@ -1,0 +1,348 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\Language;
+use App\Models\Contact;
+use App\Models\Currency;
+use App\Models\Event;
+use App\Models\EventType;
+use App\Models\Status;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+class EventsCrudTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $actor;
+
+    private Contact $first;
+
+    private Contact $second;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->actor = User::factory()->create(['role' => 'admin', 'language' => Language::English]);
+        $this->first = Contact::factory()->create(['user_id' => $this->actor->id]);
+        $this->second = Contact::factory()->create(['user_id' => $this->actor->id]);
+    }
+
+    public function test_routes_require_authentication(): void
+    {
+        $this->getJson('/api/events')->assertUnauthorized();
+        $this->postJson('/api/event', [])->assertUnauthorized();
+        $this->getJson('/api/event/1')->assertUnauthorized();
+        $this->putJson('/api/event/1', [])->assertUnauthorized();
+        $this->postJson('/api/event/1/status', [])->assertUnauthorized();
+        $this->deleteJson('/api/event/1')->assertUnauthorized();
+    }
+
+    public function test_user_without_permission_is_forbidden(): void
+    {
+        $viewer = User::factory()->create(['role' => 'user']);
+
+        $this->api($viewer)->getJson('/api/events')->assertForbidden();
+
+        $this->grantPermission($viewer, 'GET_EVENTS');
+
+        $this->api($viewer)->getJson('/api/events')->assertOk();
+        $this->api($viewer)->postJson('/api/event', [])->assertForbidden();
+    }
+
+    public function test_event_types_catalog_is_listed(): void
+    {
+        $response = $this->api()->getJson('/api/event-types')
+            ->assertOk()
+            ->assertJsonStructure(['data' => [['id', 'code', 'name', 'name_spanish']]]);
+
+        $this->assertEqualsCanonicalizing(
+            ['call', 'message', 'email', 'meeting', 'task', 'other'],
+            collect($response->json('data'))->pluck('code')->all()
+        );
+
+        $this->api()->getJson('/api/statuses/event')->assertOk()->assertJsonCount(4, 'data');
+    }
+
+    public function test_store_creates_the_event_for_its_contact(): void
+    {
+        $response = $this->storeEvent([
+            'direction' => 'outbound',
+            'end_at' => '2026-10-05 10:45:00',
+            'duration_minutes' => 50,
+        ])->assertCreated();
+
+        $response->assertJsonPath('data.contact_id', $this->first->id)
+            ->assertJsonPath('data.contact.name', $this->first->name)
+            ->assertJsonPath('data.name', 'Kickoff')
+            ->assertJsonPath('data.event_type.code', 'meeting')
+            ->assertJsonPath('data.status.code', 'EV_PENDING')
+            ->assertJsonPath('data.direction', 'outbound')
+            ->assertJsonPath('data.duration_minutes', 50)
+            ->assertJsonPath('data.minutes', 45)
+            ->assertJsonPath('data.completed_at', null)
+            ->assertJsonPath('data.user_id', $this->actor->id)
+            ->assertJsonPath('data.updated_by', $this->actor->id);
+
+        $this->assertSame('2026-10-05 10:45:00', Event::query()->findOrFail($response->json('data.id'))->end_at->format('Y-m-d H:i:s'));
+
+        $this->api()->putJson('/api/event/'.$response->json('data.id'), $this->payload())
+            ->assertOk()
+            ->assertJsonPath('data.end_at', null)
+            ->assertJsonPath('data.minutes', null);
+
+        $this->api()->getJson('/api/contact/'.$this->first->id)
+            ->assertOk()
+            ->assertJsonPath('data.events.0.id', $response->json('data.id'))
+            ->assertJsonPath('data.events.0.event_type.code', 'meeting');
+    }
+
+    public function test_update_moves_the_event_to_another_contact(): void
+    {
+        $id = $this->storeEvent()->json('data.id');
+
+        $this->api()->putJson("/api/event/{$id}", $this->payload(['contact_id' => $this->second->id]))
+            ->assertOk()
+            ->assertJsonPath('data.contact_id', $this->second->id);
+
+        $this->api()->getJson('/api/contact/'.$this->first->id)->assertOk()->assertJsonCount(0, 'data.events');
+        $this->api()->getJson('/api/contact/'.$this->second->id)->assertOk()->assertJsonCount(1, 'data.events');
+    }
+
+    public function test_completing_an_event_sets_completed_at_and_records_the_outcome(): void
+    {
+        $id = $this->storeEvent(['event_type_id' => $this->typeId('call')])->json('data.id');
+
+        $this->api()->putJson("/api/event/{$id}", $this->payload([
+            'event_type_id' => $this->typeId('call'),
+            'status_id' => $this->statusId('EV_COMPLETED'),
+            'outcome' => 'interested',
+            'notes' => 'Asked for a quote.',
+        ]))->assertOk()
+            ->assertJsonPath('data.status.code', 'EV_COMPLETED')
+            ->assertJsonPath('data.outcome', 'interested')
+            ->assertJsonPath('data.notes', 'Asked for a quote.');
+
+        $completedAt = Event::query()->findOrFail($id)->completed_at;
+        $this->assertNotNull($completedAt);
+
+        $this->api()->putJson("/api/event/{$id}", $this->payload([
+            'status_id' => $this->statusId('EV_COMPLETED'),
+            'notes' => 'Edited later',
+        ]))->assertOk();
+
+        $this->assertEquals($completedAt, Event::query()->findOrFail($id)->completed_at);
+    }
+
+    public function test_update_status_records_completion_and_duration(): void
+    {
+        $id = $this->storeEvent()->json('data.id');
+
+        $this->api()->postJson("/api/event/{$id}/status", [
+            'status_id' => $this->statusId('EV_COMPLETED'),
+            'completed_at' => '2026-10-07T06:38:59.508Z',
+            'duration_minutes' => 7062,
+        ])->assertOk()
+            ->assertJsonPath('data.status.code', 'EV_COMPLETED')
+            ->assertJsonPath('data.contact_id', $this->first->id);
+
+        $event = Event::query()->findOrFail($id);
+        $this->assertSame(7062, $event->duration_minutes);
+        $this->assertNotNull($event->completed_at);
+
+        $this->api()->postJson("/api/event/{$id}/status", ['status_id' => $this->statusId('EV_PENDING')])
+            ->assertOk()
+            ->assertJsonPath('data.status.code', 'EV_PENDING');
+
+        $this->assertNull(Event::query()->findOrFail($id)->completed_at);
+        $this->assertSame(7062, Event::query()->findOrFail($id)->duration_minutes);
+    }
+
+    public function test_update_status_rejects_statuses_of_other_types(): void
+    {
+        $id = $this->storeEvent()->json('data.id');
+
+        $this->api()->postJson("/api/event/{$id}/status", [
+            'status_id' => Status::query()->where('code', 'OPP_WON')->value('id'),
+        ])->assertUnprocessable()->assertJsonValidationErrors(['status_id']);
+    }
+
+    public function test_status_must_belong_to_events(): void
+    {
+        $this->storeEvent(['status_id' => Status::query()->where('code', 'OPP_WON')->value('id')])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status_id']);
+    }
+
+    public function test_opportunity_sets_the_sale_and_must_match_it(): void
+    {
+        $first = $this->createOpportunity();
+        $second = $this->createOpportunity();
+
+        $this->storeEvent(['opportunity_id' => $first['id']])
+            ->assertCreated()
+            ->assertJsonPath('data.opportunity_id', $first['id'])
+            ->assertJsonPath('data.sale_id', $first['sale_id'])
+            ->assertJsonPath('data.opportunity.slug', $first['slug']);
+
+        $this->storeEvent(['opportunity_id' => $first['id'], 'sale_id' => $second['sale_id']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['opportunity_id']);
+    }
+
+    public function test_payload_is_validated(): void
+    {
+        $this->storeEvent([
+            'event_type_id' => 999999,
+            'direction' => 'sideways',
+            'outcome' => 'maybe',
+            'duration_minutes' => 0,
+            'end_at' => '2026-10-05 09:00:00',
+            'contact_id' => 999999,
+        ])->assertUnprocessable()->assertJsonValidationErrors([
+            'contact_id',
+            'event_type_id',
+            'direction',
+            'outcome',
+            'duration_minutes',
+            'end_at',
+        ]);
+
+        $this->api()->postJson('/api/event', collect($this->payload())->except('contact_id')->all())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['contact_id']);
+
+        $this->second->delete();
+
+        $this->storeEvent(['contact_id' => $this->second->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['contact_id']);
+    }
+
+    public function test_index_filters_and_sorts(): void
+    {
+        $this->storeEvent(['name' => 'Early', 'start_at' => '2026-10-01 09:00:00'])->assertCreated();
+        $this->storeEvent([
+            'name' => 'Late',
+            'contact_id' => $this->second->id,
+            'event_type_id' => $this->typeId('call'),
+            'status_id' => $this->statusId('EV_COMPLETED'),
+            'outcome' => 'no_answer',
+            'start_at' => '2026-10-10 09:00:00',
+        ])->assertCreated();
+
+        $this->api()->getJson('/api/events')
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Late')
+            ->assertJsonPath('data.0.event_type.code', 'call')
+            ->assertJsonPath('data.1.name', 'Early')
+            ->assertJsonPath('data.1.contact_name', $this->first->name);
+
+        $this->api()->getJson('/api/events?filter[contact_id]='.$this->first->id)
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Early');
+
+        $this->api()->getJson("/api/events?filter[contact_id]={$this->first->id},{$this->second->id}")
+            ->assertOk()->assertJsonCount(2, 'data');
+
+        $this->api()->getJson('/api/events?filter[contact_name]='.urlencode($this->second->name))
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Late');
+
+        $this->api()->getJson('/api/events?filter[event_type_id]='.$this->typeId('call'))
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Late');
+
+        $this->api()->getJson('/api/events?filter[status_id]='.$this->statusId('EV_PENDING'))
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Early');
+
+        $this->api()->getJson('/api/events?filter[outcome]=no_answer')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Late');
+
+        $this->api()->getJson('/api/events?filter[start_at]=2026-10-01,2026-10-05&sort=name')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Early');
+
+        $this->api()->getJson('/api/events?filter[unknown]=1')->assertUnprocessable();
+    }
+
+    public function test_destroy_requires_a_reason_and_soft_deletes_the_event(): void
+    {
+        $id = $this->storeEvent()->json('data.id');
+
+        $this->api()->deleteJson("/api/event/{$id}")->assertUnprocessable()->assertJsonValidationErrors(['reason']);
+
+        $this->api()->deleteJson("/api/event/{$id}", ['reason' => 'Cancelled by client'])->assertOk();
+
+        $this->assertSoftDeleted('events', ['id' => $id, 'deleted_reason' => 'Cancelled by client']);
+        $this->assertNull(Event::query()->find($id));
+        $this->api()->getJson("/api/event/{$id}")->assertNotFound();
+        $this->api()->getJson('/api/contact/'.$this->first->id)->assertOk()->assertJsonCount(0, 'data.events');
+    }
+
+    public function test_deleting_the_contact_soft_deletes_its_events(): void
+    {
+        $id = $this->storeEvent()->json('data.id');
+
+        $this->api()->deleteJson('/api/contact/'.$this->first->id, ['reason' => 'Duplicated'])->assertOk();
+
+        $this->assertSoftDeleted('events', ['id' => $id, 'deleted_reason' => 'Duplicated', 'updated_by' => $this->actor->id]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function storeEvent(array $overrides = []): TestResponse
+    {
+        return $this->api()->postJson('/api/event', $this->payload($overrides));
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function payload(array $overrides = []): array
+    {
+        return [
+            'contact_id' => $this->first->id,
+            'name' => 'Kickoff',
+            'event_type_id' => $this->typeId('meeting'),
+            'status_id' => $this->statusId('EV_PENDING'),
+            'start_at' => '2026-10-05 10:00:00',
+            'location' => 'Office',
+            ...$overrides,
+        ];
+    }
+
+    private function typeId(string $code): int
+    {
+        return EventType::query()->where('code', $code)->value('id');
+    }
+
+    private function statusId(string $code): int
+    {
+        return Status::query()->where('code', $code)->value('id');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function createOpportunity(): array
+    {
+        return $this->api()->postJson('/api/opportunity', [
+            'contact_id' => $this->first->id,
+            'name' => 'Deal',
+            'currency_id' => Currency::query()->where('slug', 'MXN')->value('id'),
+            'amount' => 1000,
+            'user_id' => $this->actor->id,
+            'status_id' => $this->statusId('OPP_PROSPECTING'),
+        ])->assertCreated()->json('data');
+    }
+
+    private function api(?User $user = null): self
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->withToken(($user ?? $this->actor)->createToken('api')->plainTextToken);
+    }
+}

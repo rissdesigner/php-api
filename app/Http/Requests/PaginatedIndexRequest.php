@@ -21,7 +21,7 @@ class PaginatedIndexRequest extends FormRequest
     {
         $rules = [
             'page' => ['sometimes', 'integer', 'min:1'],
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:1000'],
         ];
 
         $columns = $this->allowedColumns();
@@ -76,12 +76,12 @@ class PaginatedIndexRequest extends FormRequest
 
     public function sortColumn(): string
     {
-        return ltrim((string) $this->input('sort', 'id'), '-');
+        return ltrim((string) $this->input('sort', $this->defaultSort()), '-');
     }
 
     public function sortDirection(): string
     {
-        $sort = (string) $this->input('sort', 'id');
+        $sort = (string) $this->input('sort', $this->defaultSort());
 
         return str_starts_with($sort, '-') ? 'desc' : 'asc';
     }
@@ -94,6 +94,11 @@ class PaginatedIndexRequest extends FormRequest
         return collect($this->input('filter', []))
             ->reject(fn (mixed $value): bool => $value === null || $value === '')
             ->all();
+    }
+
+    protected function defaultSort(): string
+    {
+        return '-id';
     }
 
     /**

@@ -29,6 +29,7 @@ class Opportunity extends Model
         'expected_close_date',
         'closed_at',
         'created_by',
+        'deleted_reason',
     ];
 
     protected function casts(): array
@@ -79,6 +80,15 @@ class Opportunity extends Model
     public function tags(): BelongsToMany
     {
         return $this->belongsToMany(Tag::class, 'opportunity_tags')->orderBy('tags.name');
+    }
+
+    public function hasBlockingInvoice(): bool
+    {
+        return Invoice::query()
+            ->where('sale_id', $this->sale_id)
+            ->whereNotNull('quote_id')
+            ->blocking()
+            ->exists();
     }
 
     /**

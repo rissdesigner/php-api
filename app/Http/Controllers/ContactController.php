@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\StatusLifecycle;
 use App\Http\Requests\ContactImageStoreRequest;
 use App\Http\Requests\ContactIndexRequest;
 use App\Http\Requests\ContactStatusUpdateRequest;
 use App\Http\Requests\ContactStoreRequest;
 use App\Http\Requests\ContactUpdateRequest;
+use App\Http\Requests\DestroyRequest;
 use App\Http\Resources\ContactDetailResource;
 use App\Http\Resources\ContactListResource;
 use App\Models\Contact;
@@ -50,9 +52,9 @@ class ContactController extends Controller
         return new ContactDetailResource($this->loadDetail($contact));
     }
 
-    public function destroy(Request $request, Contact $contact): JsonResponse
+    public function destroy(DestroyRequest $request, Contact $contact): JsonResponse
     {
-        $this->contacts->destroy($contact, $request->user());
+        $this->contacts->destroy($contact, $request->user(), $request->validated('reason'));
 
         return response()->json(['message' => __('Deleted.')]);
     }
@@ -92,7 +94,8 @@ class ContactController extends Controller
             'addresses.country',
             'addresses.state',
             'contacts',
-            'events',
+            'events.eventType',
+            'events.status',
             'tags',
         ]);
 
@@ -116,7 +119,10 @@ class ContactController extends Controller
                 'addresses',
                 'phones',
                 'contacts',
-                'events as pending_events_count' => fn ($events) => $events->where('status', 'pending'),
+                'events as pending_events_count' => fn ($events) => $events->whereHas(
+                    'status',
+                    fn ($status) => $status->lifecycle(StatusLifecycle::Active)
+                ),
             ]);
 
         if ($clientsOnly) {

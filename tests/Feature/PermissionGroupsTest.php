@@ -42,6 +42,8 @@ class PermissionGroupsTest extends TestCase
             'opportunities',
             'quotes',
             'invoices',
+            'payments',
+            'events',
             'users',
             'administration',
         ], $slugs);

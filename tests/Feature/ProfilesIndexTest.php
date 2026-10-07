@@ -12,7 +12,7 @@ class ProfilesIndexTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_profiles_default_to_id_ascending_and_twenty_per_page(): void
+    public function test_profiles_default_to_id_descending_and_twenty_per_page(): void
     {
         $auth = User::factory()->create(['role' => 'admin']);
         Profile::factory()->count(20)->create();
@@ -30,7 +30,7 @@ class ProfilesIndexTest extends TestCase
             ->assertJsonCount(20, 'data');
 
         $sorted = $ids;
-        sort($sorted);
+        rsort($sorted);
         $this->assertSame($sorted, $ids);
     }
 
@@ -120,6 +120,6 @@ class ProfilesIndexTest extends TestCase
 
         $this->withToken($token)->getJson('/api/profiles?sort=updated_at')->assertUnprocessable();
         $this->withToken($token)->getJson('/api/profiles?filter[updated_at]=2026-01-01')->assertUnprocessable();
-        $this->withToken($token)->getJson('/api/profiles?per_page=101')->assertUnprocessable();
+        $this->withToken($token)->getJson('/api/profiles?per_page=1001')->assertUnprocessable();
     }
 }

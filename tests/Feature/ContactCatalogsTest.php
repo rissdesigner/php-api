@@ -6,6 +6,7 @@ use App\Models\ContactBusiness;
 use App\Models\ContactOrigin;
 use App\Models\Country;
 use App\Models\Currency;
+use App\Models\EventType;
 use App\Models\LostReason;
 use App\Models\PaymentMethod;
 use App\Models\Status;
@@ -23,7 +24,8 @@ class ContactCatalogsTest extends TestCase
         $this->assertSame(2, Country::query()->count());
         $this->assertTrue(Country::query()->where('code', 'MX')->exists());
         $this->assertTrue(Country::query()->where('code', 'US')->exists());
-        $this->assertSame(32, Status::query()->count());
+        $this->assertSame(36, Status::query()->count());
+        $this->assertSame(6, EventType::query()->count());
         $this->assertSame(2, Currency::query()->count());
         $this->assertSame(7, ContactOrigin::query()->count());
         $this->assertSame(6, LostReason::query()->count());
@@ -87,6 +89,6 @@ class ContactCatalogsTest extends TestCase
             ->assertJsonCount(20, 'data')
             ->assertJsonPath('data.0.code', 'CN_NEW')
             ->assertJsonPath('meta.per_page', 20)
-            ->assertJsonPath('meta.total', 32);
+            ->assertJsonPath('meta.total', 36);
     }
 }

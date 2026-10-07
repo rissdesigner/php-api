@@ -8,6 +8,7 @@ enum SequenceType: string
     case Opportunity = 'opportunity';
     case Quote = 'quote';
     case Invoice = 'invoice';
+    case Payment = 'payment';
 
     public function prefix(): string
     {
@@ -16,6 +17,7 @@ enum SequenceType: string
             self::Opportunity => 'OP',
             self::Quote => 'QT',
             self::Invoice => 'INV',
+            self::Payment => 'PY',
         };
     }
 }

@@ -125,7 +125,7 @@ class ContactImageTest extends TestCase
             ->assertOk();
 
         $this->actingAsApi($actor)
-            ->deleteJson("/api/contact/{$contact->id}")
+            ->deleteJson("/api/contact/{$contact->id}", ['reason' => 'Duplicated record'])
             ->assertOk();
 
         Storage::disk('public')->assertMissing($path);

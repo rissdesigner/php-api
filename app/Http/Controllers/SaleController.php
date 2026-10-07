@@ -22,15 +22,24 @@ class SaleController extends Controller
             'quotes.status',
             'quotes.currency',
             'quotes.createdBy:id,name,login',
-            'invoices' => fn (Relation $query) => $query->orderBy('id'),
+            'invoices' => fn (Relation $query) => $query->withPaidAmount()->orderBy('id'),
             'invoices.contact:id,name',
             'invoices.status',
             'invoices.currency',
+            'payments' => fn (Relation $query) => $query->orderBy('id'),
+            'payments.contact:id,name',
+            'payments.invoice' => fn (Relation $query) => $query->withPaidAmount(),
+            'payments.invoice.currency',
+            'payments.status',
+            'payments.currency',
+            'payments.paymentMethod',
+            'payments.createdBy:id,name,login',
         ]);
 
         $sale->opportunity?->setRelation('sale', $sale);
         $sale->quotes->each(fn ($quote) => $quote->setRelation('sale', $sale));
         $sale->invoices->each(fn ($invoice) => $invoice->setRelation('sale', $sale));
+        $sale->payments->each(fn ($payment) => $payment->setRelation('sale', $sale));
 
         return new SaleResource($sale);
     }

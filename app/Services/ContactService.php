@@ -3,19 +3,16 @@
 namespace App\Services;
 
 use App\Enums\Language;
-use App\Enums\LogPriority;
-use App\Enums\LogVisibility;
+use App\Enums\StatusLifecycle;
 use App\Enums\TagType;
 use App\Models\Address;
 use App\Models\Contact;
 use App\Models\ContactAddress;
 use App\Models\ContactBusiness;
-use App\Models\ContactEvent;
-use App\Models\ContactLog;
 use App\Models\ContactPhone;
-use App\Models\Event;
 use App\Models\Status;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -23,7 +20,10 @@ use Illuminate\Validation\ValidationException;
 
 class ContactService
 {
-    public function __construct(private OpportunityService $opportunities) {}
+    public function __construct(
+        private OpportunityService $opportunities,
+        private ContactLogService $logs,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -44,6 +44,10 @@ class ContactService
     public function update(Contact $contact, array $data, User $actor): Contact
     {
         return DB::transaction(function () use ($contact, $data, $actor): Contact {
+            if (array_key_exists('status_id', $data)) {
+                $this->assertStatusCanChange($contact, (int) $data['status_id']);
+            }
+
             $contact->fill($this->attributes($data, $actor, creating: false));
             $contact->save();
             $this->syncRelations($contact, $data, $actor);
@@ -84,15 +88,24 @@ class ContactService
         return $contact;
     }
 
-    public function destroy(Contact $contact, User $actor): void
+    public function destroy(Contact $contact, User $actor, string $reason): void
     {
+        if ($this->hasActiveDocuments($contact)) {
+            throw ValidationException::withMessages([
+                'contact' => __('The contact cannot be deleted because it has active documents.'),
+            ]);
+        }
+
         $this->deleteStoredImage($contact);
         Storage::disk('public')->deleteDirectory('contacts/'.$contact->id);
 
-        DB::transaction(function () use ($contact, $actor): void {
-            $contact->update(['updated_by' => $actor->id]);
+        DB::transaction(function () use ($contact, $actor, $reason): void {
+            $this->logs->record($contact, __('Contact deleted'), $actor, $reason);
+            $contact->update(['updated_by' => $actor->id, 'deleted_reason' => $reason]);
             $this->softDeletePhones($contact, $actor);
             $this->softDeletePivots($contact);
+            $contact->events()->update(['deleted_reason' => $reason, 'updated_by' => $actor->id]);
+            $contact->events()->delete();
             $contact->delete();
         });
     }
@@ -107,6 +120,8 @@ class ContactService
                 return $contact;
             }
 
+            $this->assertStatusCanChange($contact, $statusId);
+
             $contact->update([
                 'status_id' => $statusId,
                 'updated_by' => $actor->id,
@@ -115,17 +130,44 @@ class ContactService
             $oldName = $previous?->localizedName($actor->language) ?? '-';
             $newName = $next->localizedName($actor->language);
 
-            ContactLog::query()->create([
-                'contact_id' => $contact->id,
-                'name' => "{$oldName} => {$newName}",
-                'type' => LogVisibility::Public,
-                'priority' => LogPriority::Medium,
-                'created_by' => $actor->id,
-                'updated_by' => $actor->id,
-            ]);
+            $this->logs->record($contact, "{$oldName} => {$newName}", $actor);
 
             return $contact->fresh();
         });
+    }
+
+    public function markAsClient(Contact $contact, User $actor): void
+    {
+        $client = Status::query()->where('code', 'CN_CLIENT')->firstOrFail();
+
+        if ((int) $contact->status_id === $client->id) {
+            return;
+        }
+
+        $this->updateStatus($contact, $client->id, $actor);
+        $contact->update(['client_at' => now()]);
+    }
+
+    private function assertStatusCanChange(Contact $contact, int $statusId): void
+    {
+        if ((int) $contact->status_id === $statusId
+            || $contact->client_at === null
+            || $contact->status?->status !== StatusLifecycle::Completed) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'status_id' => __('The status of a registered client cannot be changed.'),
+        ]);
+    }
+
+    private function hasActiveDocuments(Contact $contact): bool
+    {
+        $active = fn (Builder $status) => $status->lifecycle(StatusLifecycle::Active);
+
+        return $contact->opportunities()->whereHas('status', $active)->exists()
+            || $contact->quotes()->whereHas('status', $active)->exists()
+            || $contact->invoices()->whereHas('status', $active)->exists();
     }
 
     private function deleteStoredImage(Contact $contact): void
@@ -176,10 +218,6 @@ class ContactService
 
         if (array_key_exists('addresses', $data)) {
             $this->syncAddresses($contact, $data['addresses'], $actor);
-        }
-
-        if (array_key_exists('events', $data)) {
-            $this->syncEvents($contact, $data['events'], $actor);
         }
 
         if (array_key_exists('contacts', $data)) {
@@ -445,84 +483,6 @@ class ContactService
     }
 
     /**
-     * @param  list<array<string, mixed>>  $events
-     */
-    private function syncEvents(Contact $contact, array $events, User $actor): void
-    {
-        $keepIds = [];
-
-        foreach ($events as $index => $payload) {
-            $event = $this->upsertEvent($contact, $payload, $index, $actor);
-            $this->attachOrRestoreEvent($contact, $event, $payload);
-            $keepIds[] = $event->id;
-        }
-
-        $detachIds = $contact->events()->pluck('events.id')->diff($keepIds);
-
-        if ($detachIds->isNotEmpty()) {
-            ContactEvent::query()
-                ->where('contact_id', $contact->id)
-                ->whereIn('event_id', $detachIds)
-                ->delete();
-        }
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    private function upsertEvent(Contact $contact, array $payload, int $index, User $actor): Event
-    {
-        $values = $this->eventValues($payload, $actor);
-
-        if (! isset($payload['id'])) {
-            return Event::query()->create($values);
-        }
-
-        $linked = ContactEvent::withTrashed()
-            ->where('contact_id', $contact->id)
-            ->where('event_id', $payload['id'])
-            ->exists();
-        $event = $linked ? Event::query()->find($payload['id']) : null;
-
-        if (! $event) {
-            throw ValidationException::withMessages([
-                "events.{$index}.id" => __('validation.exists', ['attribute' => "events.{$index}.id"]),
-            ]);
-        }
-
-        $event->update($values);
-
-        return $event;
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    private function attachOrRestoreEvent(Contact $contact, Event $event, array $payload): void
-    {
-        $values = [
-            'confirmed' => $payload['confirmed'] ?? false,
-            'attended' => $payload['attended'] ?? false,
-        ];
-        $pivot = ContactEvent::withTrashed()
-            ->where('contact_id', $contact->id)
-            ->where('event_id', $event->id)
-            ->first();
-
-        if ($pivot === null) {
-            $contact->events()->attach($event->id, $values);
-
-            return;
-        }
-
-        if ($pivot->trashed()) {
-            $pivot->restore();
-        }
-
-        $pivot->update($values);
-    }
-
-    /**
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
@@ -542,27 +502,6 @@ class ContactService
         ];
     }
 
-    /**
-     * @param  array<string, mixed>  $payload
-     * @return array<string, mixed>
-     */
-    private function eventValues(array $payload, User $actor): array
-    {
-        return [
-            'name' => $payload['name'],
-            'type' => $payload['type'],
-            'description' => $payload['description'] ?? null,
-            'start_at' => $payload['start_at'],
-            'end_at' => $payload['end_at'] ?? null,
-            'status' => $payload['status'] ?? 'pending',
-            'minutes' => $payload['minutes'] ?? null,
-            'notes' => $payload['notes'] ?? null,
-            'location' => $payload['location'] ?? null,
-            'user_id' => $payload['user_id'] ?? $actor->id,
-            'updated_by' => $actor->id,
-        ];
-    }
-
     private function softDeletePhones(Contact $contact, User $actor): void
     {
         $contact->phones->each(function (ContactPhone $phone) use ($actor): void {
@@ -574,6 +513,5 @@ class ContactService
     private function softDeletePivots(Contact $contact): void
     {
         ContactAddress::query()->where('contact_id', $contact->id)->delete();
-        ContactEvent::query()->where('contact_id', $contact->id)->delete();
     }
 }

@@ -4,11 +4,13 @@ namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
 use App\Enums\DiscountType;
+use App\Enums\StatusLifecycle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 class Invoice extends Model
 {
@@ -31,6 +33,7 @@ class Invoice extends Model
         'total',
         'notes',
         'created_by',
+        'deleted_reason',
     ];
 
     protected function casts(): array
@@ -93,6 +96,58 @@ class Invoice extends Model
     }
 
     /**
+     * Adds `paid_base` (applied payments in base currency) so listing balances does not query per row.
+     *
+     * @param  Builder<Invoice>  $query
+     */
+    public function scopeWithPaidAmount(Builder $query): void
+    {
+        if ($query->getQuery()->columns === null) {
+            $query->select('invoices.*');
+        }
+
+        $query->addSelect(['paid_base' => Payment::appliedBaseTotalForInvoice()]);
+    }
+
+    public function paidAmount(): string
+    {
+        $base = $this->attributes['paid_base'] ?? Payment::query()
+            ->where('invoice_id', $this->id)
+            ->applied()
+            ->sum(DB::raw('payments.amount * payments.exchange_rate'));
+
+        return $this->toInvoiceCurrency($base);
+    }
+
+    public function balance(): string
+    {
+        return bcsub((string) $this->total, $this->paidAmount(), 2);
+    }
+
+    /**
+     * Converts an amount in base currency (amount × exchange_rate) to this invoice's currency.
+     */
+    public function toInvoiceCurrency(mixed $baseAmount): string
+    {
+        $base = number_format((float) $baseAmount, 6, '.', '');
+
+        return number_format(round((float) bcdiv($base, (string) $this->exchange_rate, 6), 2), 2, '.', '');
+    }
+
+    /**
+     * Invoices that lock the status of their quote and opportunity: anything not cancelled or closed.
+     *
+     * @param  Builder<Invoice>  $query
+     */
+    public function scopeBlocking(Builder $query): void
+    {
+        $query->whereHas(
+            'status',
+            fn (Builder $status) => $status->lifecycle(StatusLifecycle::Active, StatusLifecycle::Completed)
+        );
+    }
+
+    /**
      * @param  Builder<Invoice>  $query
      * @param  array<string, mixed>  $filters
      */
@@ -104,12 +159,48 @@ class Invoice extends Model
                     'invoices.slug',
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
-                'contact_id', 'status_id', 'currency_id', 'sale_id', 'quote_id' => $query->where(
+                'contact_name' => $query->whereHas(
+                    'contact',
+                    fn (Builder $contact) => $contact->whereLike(
+                        'contacts.name',
+                        '%'.$this->escapeLike((string) $value).'%'
+                    )
+                ),
+                'sale_slug' => $query->whereHas(
+                    'sale',
+                    fn (Builder $sale) => $sale->whereLike(
+                        'sales.slug',
+                        '%'.$this->escapeLike((string) $value).'%'
+                    )
+                ),
+                'quote_slug' => $query->whereHas(
+                    'quote',
+                    fn (Builder $quote) => $quote->whereLike(
+                        'quotes.slug',
+                        '%'.$this->escapeLike((string) $value).'%'
+                    )
+                ),
+                'subtotal', 'discount', 'tax', 'total' => $this->constrainAmountMatch(
+                    $query,
+                    'invoices.'.$column,
+                    (string) $value
+                ),
+                'contact_id', 'sale_id', 'quote_id' => $query->where(
                     'invoices.'.$column,
                     $value
                 ),
+                'status_id', 'currency_id', 'created_by' => $this->constrainExactOrIn(
+                    $query,
+                    'invoices.'.$column,
+                    (string) $value
+                ),
                 'id' => $query->where('invoices.id', $value),
-                'invoice_date', 'due_date' => $query->whereDate('invoices.'.$column, $value),
+                'pending' => $this->constrainPending($query, filter_var($value, FILTER_VALIDATE_BOOLEAN)),
+                'invoice_date', 'due_date' => $this->constrainDateOnlyRange(
+                    $query,
+                    'invoices.'.$column,
+                    (string) $value
+                ),
                 'created_at', 'updated_at' => $this->constrainDateRange(
                     $query,
                     'invoices.'.$column,
@@ -123,12 +214,29 @@ class Invoice extends Model
     /**
      * @param  Builder<Invoice>  $query
      */
+    private function constrainPending(Builder $query, bool $pending): void
+    {
+        if (! $pending) {
+            return;
+        }
+
+        $query->whereHas('status', fn (Builder $status) => $status->whereNotIn('code', ['INV_PAID', 'INV_CANCELLED']))
+            ->where(
+                Payment::appliedBaseTotalForInvoice(),
+                '<',
+                DB::raw('(invoices.total - 0.01) * invoices.exchange_rate')
+            );
+    }
+
+    /**
+     * @param  Builder<Invoice>  $query
+     */
     public function scopeApplySort(Builder $query, string $column, string $direction): void
     {
         $direction = $direction === 'desc' ? 'desc' : 'asc';
         $sortable = [
             'id', 'slug', 'contact_id', 'status_id', 'currency_id', 'invoice_date', 'due_date',
-            'subtotal', 'tax', 'total', 'created_at', 'updated_at',
+            'subtotal', 'discount', 'tax', 'total', 'created_at', 'updated_at',
         ];
 
         if (! in_array($column, $sortable, true)) {

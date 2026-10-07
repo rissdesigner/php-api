@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Language;
 use App\Enums\StatusLifecycle;
 use App\Enums\StatusType;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -58,6 +59,14 @@ class Status extends Model
             StatusLifecycle::Cancel,
             StatusLifecycle::Close,
         ], true);
+    }
+
+    /**
+     * @param  Builder<Status>  $query
+     */
+    public function scopeLifecycle(Builder $query, StatusLifecycle ...$lifecycles): void
+    {
+        $query->whereIn($this->qualifyColumn('status'), $lifecycles);
     }
 
     public function contacts(): HasMany

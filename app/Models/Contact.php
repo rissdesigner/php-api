@@ -41,6 +41,7 @@ class Contact extends Model
         'language',
         'contact_method',
         'updated_by',
+        'deleted_reason',
     ];
 
     protected function casts(): array
@@ -401,6 +402,21 @@ class Contact extends Model
         return $this->hasMany(Opportunity::class);
     }
 
+    public function quotes(): HasMany
+    {
+        return $this->hasMany(Quote::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
     public function company(): BelongsTo
     {
         return $this->belongsTo(Contact::class, 'company_id');
@@ -448,12 +464,9 @@ class Contact extends Model
             ->wherePivotNull('deleted_at');
     }
 
-    public function events(): BelongsToMany
+    public function events(): HasMany
     {
-        return $this->belongsToMany(Event::class, 'contact_event')
-            ->using(ContactEvent::class)
-            ->withPivot(['confirmed', 'attended'])
-            ->wherePivotNull('deleted_at');
+        return $this->hasMany(Event::class);
     }
 
     public function logs(): HasMany

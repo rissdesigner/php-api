@@ -6,7 +6,10 @@ use App\Enums\Language;
 use App\Models\Contact;
 use App\Models\ContactBusiness;
 use App\Models\Country;
+use App\Models\Event;
+use App\Models\EventType;
 use App\Models\State;
+use App\Models\Status;
 use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -39,7 +42,6 @@ class ContactsCrudTest extends TestCase
             'tax_id' => 'RFC123',
             'phones' => [$this->phonePayload($state->country)],
             'addresses' => [$this->addressPayload($state)],
-            'events' => [$this->eventPayload()],
         ]);
 
         $response->assertCreated()
@@ -57,11 +59,7 @@ class ContactsCrudTest extends TestCase
             ->assertJsonPath('data.addresses.0.city', 'Austin')
             ->assertJsonPath('data.addresses.0.main', true)
             ->assertJsonPath('data.addresses.0.updated_by', $actor->id)
-            ->assertJsonCount(1, 'data.events')
-            ->assertJsonPath('data.events.0.name', 'Kickoff')
-            ->assertJsonPath('data.events.0.confirmed', true)
-            ->assertJsonPath('data.events.0.attended', false)
-            ->assertJsonPath('data.events.0.updated_by', $actor->id);
+            ->assertJsonPath('data.events', []);
 
         $contact = Contact::query()->where('tax_id', 'RFC123')->first();
 
@@ -69,7 +67,6 @@ class ContactsCrudTest extends TestCase
         $this->assertSame($actor->id, $contact->user_id);
         $this->assertSame(1, $contact->phones()->count());
         $this->assertSame(1, $contact->addresses()->count());
-        $this->assertSame(1, $contact->events()->count());
     }
 
     public function test_user_id_defaults_to_the_authenticated_user(): void
@@ -128,8 +125,6 @@ class ContactsCrudTest extends TestCase
         $removedPhone = $contact->phones->last();
         $keptAddress = $contact->addresses->first();
         $removedAddress = $contact->addresses->last();
-        $keptEvent = $contact->events->first();
-        $removedEvent = $contact->events->last();
 
         $this->actingAsApi($actor)
             ->putJson("/api/contact/{$contact->id}", [
@@ -141,22 +136,15 @@ class ContactsCrudTest extends TestCase
                     'id' => $keptAddress->id,
                     ...$this->addressPayload($state, $keptAddress->city),
                 ]],
-                'events' => [[
-                    'id' => $keptEvent->id,
-                    ...$this->eventPayload($keptEvent->name),
-                ]],
             ])
             ->assertOk()
             ->assertJsonCount(1, 'data.phones')
             ->assertJsonPath('data.phones.0.id', $keptPhone->id)
             ->assertJsonCount(1, 'data.addresses')
-            ->assertJsonPath('data.addresses.0.id', $keptAddress->id)
-            ->assertJsonCount(1, 'data.events')
-            ->assertJsonPath('data.events.0.id', $keptEvent->id);
+            ->assertJsonPath('data.addresses.0.id', $keptAddress->id);
 
         $this->assertSoftDeleted($removedPhone);
         $this->assertSoftDeleted('contact_address', ['address_id' => $removedAddress->id]);
-        $this->assertSoftDeleted('contact_event', ['event_id' => $removedEvent->id]);
     }
 
     public function test_it_restores_a_previously_detached_address(): void
@@ -189,9 +177,17 @@ class ContactsCrudTest extends TestCase
         $state = State::factory()->create();
         $contact = $this->createContactWithRelations($actor, $state);
         $phone = $contact->phones->first();
+        $event = Event::query()->create([
+            'contact_id' => $contact->id,
+            'name' => 'Kickoff',
+            'event_type_id' => EventType::query()->where('code', 'meeting')->value('id'),
+            'status_id' => Status::query()->where('code', 'EV_PENDING')->value('id'),
+            'start_at' => now(),
+            'user_id' => $actor->id,
+        ]);
 
         $this->actingAsApi($actor)
-            ->deleteJson("/api/contact/{$contact->id}")
+            ->deleteJson("/api/contact/{$contact->id}", ['reason' => 'Duplicated record'])
             ->assertOk()
             ->assertJsonPath('message', 'Deleted.');
 
@@ -200,7 +196,7 @@ class ContactsCrudTest extends TestCase
         $this->assertSame($actor->id, $contact->fresh()->updated_by);
         $this->assertSame($actor->id, $phone->fresh()->updated_by);
         $this->assertSame(0, $contact->addresses()->count());
-        $this->assertSame(0, $contact->events()->count());
+        $this->assertSoftDeleted('events', ['id' => $event->id, 'deleted_reason' => 'Duplicated record']);
 
         $this->actingAsApi($actor)
             ->getJson("/api/contact/{$contact->id}")
@@ -219,10 +215,6 @@ class ContactsCrudTest extends TestCase
             'addresses' => [
                 $this->addressPayload($state, 'Austin'),
                 $this->addressPayload($state, 'Dallas'),
-            ],
-            'events' => [
-                $this->eventPayload('Kickoff'),
-                $this->eventPayload('Follow-up'),
             ],
         ]);
 
@@ -518,20 +510,6 @@ class ContactsCrudTest extends TestCase
         ]);
     }
 
-    public function test_it_rejects_invalid_event_type(): void
-    {
-        $actor = User::factory()->create(['role' => 'admin']);
-
-        $this->actingAsApi($actor)
-            ->postJson('/api/contact', [
-                ...$this->requiredContactPayload('company'),
-                'name' => 'Acme',
-                'events' => [[...$this->eventPayload(), 'type' => 'webinar']],
-            ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['events.0.type']);
-    }
-
     /**
      * @return array<string, mixed>
      */
@@ -582,17 +560,6 @@ class ContactsCrudTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function eventPayload(string $name = 'Kickoff'): array
-    {
-        return [
-            'name' => $name,
-            'type' => 'meeting',
-            'start_at' => '2026-09-01T10:00:00',
-            'confirmed' => true,
-            'attended' => false,
-        ];
-    }
-
     private function actingAsApi(User $user): self
     {
         return $this->withToken($user->createToken('api')->plainTextToken);

@@ -143,6 +143,7 @@ class CrmDemoSeeder extends Seeder
                 if ($index % 2 === 0) {
                     $payments->create([
                         'invoice_id' => $invoice->id,
+                        'contact_id' => $invoice->contact_id,
                         'status_id' => $appliedPayment->id,
                         'payment_date' => now()->toDateString(),
                         'amount' => $invoice->total,

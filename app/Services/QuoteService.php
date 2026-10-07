@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\DiscountType;
+use App\Enums\StatusLifecycle;
 use App\Enums\StatusType;
 use App\Models\Contact;
 use App\Models\Currency;
@@ -14,6 +15,7 @@ use App\Models\Sale;
 use App\Models\Status;
 use App\Models\Tax;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -24,6 +26,8 @@ class QuoteService
         private SaleService $sales,
         private SequenceService $sequences,
         private DocumentTotalsCalculator $totals,
+        private SaleLogService $logs,
+        private ExchangeRateService $exchangeRates,
     ) {}
 
     /**
@@ -71,7 +75,7 @@ class QuoteService
                 'expiration_date' => $data['expiration_date'],
                 'status_id' => $status->id,
                 'currency_id' => $currency->id,
-                'exchange_rate' => $currency->rate,
+                'exchange_rate' => $this->exchangeRates->rateFor($currency),
                 'subtotal' => $totals['subtotal'],
                 'discount' => $data['discount'] ?? 0,
                 'discount_type' => $data['discount_type'] ?? DiscountType::Fixed->value,
@@ -82,6 +86,7 @@ class QuoteService
             ]);
 
             $this->persistItems($quote, $data['items'] ?? [], $totals['items']);
+            $this->logOpportunityQuote($sale, $quote, $actor);
 
             return $quote->load('items.taxes');
         });
@@ -90,10 +95,19 @@ class QuoteService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(Quote $quote, array $data): Quote
+    public function update(Quote $quote, array $data, User $actor): Quote
     {
-        return DB::transaction(function () use ($quote, $data): Quote {
+        return DB::transaction(function () use ($quote, $data, $actor): Quote {
+            $previous = $quote->status;
             $status = $this->resolveStatus($data['status_id']);
+            $statusChanged = (int) $quote->status_id !== $status->id;
+
+            if ($statusChanged && $previous?->status === StatusLifecycle::Completed && $quote->hasBlockingInvoice()) {
+                throw ValidationException::withMessages([
+                    'status_id' => __('The status cannot be changed while there is an active invoice.'),
+                ]);
+            }
+
             $currency = Currency::query()->findOrFail($data['currency_id']);
             $itemsInput = $this->normalizeItems($data['items']);
             $totals = $this->totals->calculate(
@@ -106,7 +120,7 @@ class QuoteService
                 'expiration_date' => $data['expiration_date'],
                 'status_id' => $status->id,
                 'currency_id' => $currency->id,
-                'exchange_rate' => $currency->rate,
+                'exchange_rate' => $this->exchangeRates->rateFor($currency),
                 'subtotal' => $totals['subtotal'],
                 'discount' => $data['discount'] ?? 0,
                 'discount_type' => $data['discount_type'] ?? DiscountType::Fixed->value,
@@ -123,13 +137,48 @@ class QuoteService
 
             $this->persistItems($quote, $data['items'], $totals['items']);
 
+            if ($statusChanged) {
+                $this->logs->recordStatusChange($quote->sale_id, $previous, $status, $actor);
+            }
+
             return $quote->load('items.taxes');
         });
     }
 
-    public function destroy(Quote $quote): void
+    public function destroy(Quote $quote, User $actor, string $reason): void
     {
-        $quote->delete();
+        $completed = fn (Builder $status) => $status->lifecycle(StatusLifecycle::Completed);
+
+        if ($quote->status()->lifecycle(StatusLifecycle::Completed)->exists()
+            || $quote->invoices()->whereHas('status', $completed)->exists()) {
+            throw ValidationException::withMessages([
+                'status_id' => __('The record cannot be deleted because it has a completed document.'),
+            ]);
+        }
+
+        DB::transaction(function () use ($quote, $actor, $reason): void {
+            $this->logs->record(
+                $quote->sale_id,
+                __('Quote :quote deleted', ['quote' => $quote->slug]),
+                $actor,
+                $reason
+            );
+            $quote->update(['deleted_reason' => $reason]);
+            $quote->delete();
+        });
+    }
+
+    public function accept(Quote $quote, User $actor): void
+    {
+        $accepted = Status::query()->where('code', 'QT_ACCEPTED')->firstOrFail();
+
+        if ((int) $quote->status_id === $accepted->id) {
+            return;
+        }
+
+        $previous = $quote->status;
+        $quote->update(['status_id' => $accepted->id]);
+        $this->logs->recordStatusChange($quote->sale_id, $previous, $accepted, $actor);
     }
 
     public function cloneQuote(Quote $quote, User $actor): Quote
@@ -181,8 +230,30 @@ class QuoteService
                 }
             }
 
+            $this->logs->record(
+                $copy->sale_id,
+                __('Quote :quote cloned from quote :source', ['quote' => $copy->slug, 'source' => $quote->slug]),
+                $actor
+            );
+
             return $copy;
         });
+    }
+
+    private function logOpportunityQuote(Sale $sale, Quote $quote, User $actor): void
+    {
+        if ($sale->opportunity === null) {
+            return;
+        }
+
+        $this->logs->record(
+            $sale->id,
+            __('Quote :quote added to opportunity :opportunity', [
+                'quote' => $quote->slug,
+                'opportunity' => $sale->opportunity->slug,
+            ]),
+            $actor
+        );
     }
 
     private function resolveStatus(int $statusId): Status

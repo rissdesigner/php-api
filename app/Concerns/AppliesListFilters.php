@@ -59,6 +59,24 @@ trait AppliesListFilters
     }
 
     /**
+     * @param  Builder<*>  $query
+     */
+    protected function constrainAmountMatch(Builder $query, string $column, string $value): void
+    {
+        $normalized = preg_replace('/[^\d.]/', '', $value) ?? '';
+        $normalized = rtrim($normalized, '.');
+
+        if ($normalized === '') {
+            return;
+        }
+
+        $query->whereRaw(
+            'CAST('.$column.' AS CHAR) LIKE ?',
+            ['%'.$this->escapeLike($normalized).'%']
+        );
+    }
+
+    /**
      * @return list<string>
      */
     protected function csvValues(string $value): array

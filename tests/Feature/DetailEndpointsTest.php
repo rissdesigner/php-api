@@ -6,7 +6,9 @@ use App\Models\Address;
 use App\Models\Contact;
 use App\Models\ContactPhone;
 use App\Models\Event;
+use App\Models\EventType;
 use App\Models\State;
+use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -50,15 +52,12 @@ class DetailEndpointsTest extends TestCase
         $company->addresses()->attach($address->id);
 
         $event = Event::query()->create([
+            'contact_id' => $company->id,
             'name' => 'Kickoff',
-            'type' => 'meeting',
+            'event_type_id' => EventType::query()->where('code', 'meeting')->value('id'),
+            'status_id' => Status::query()->where('code', 'EV_PENDING')->value('id'),
             'start_at' => now(),
-            'status' => 'pending',
             'user_id' => $user->id,
-        ]);
-        $company->events()->attach($event->id, [
-            'confirmed' => true,
-            'attended' => false,
         ]);
 
         $response = $this->withToken($user->createToken('api')->plainTextToken)
@@ -91,8 +90,7 @@ class DetailEndpointsTest extends TestCase
             ->assertJsonMissingPath('data.contacts.0.phones')
             ->assertJsonCount(1, 'data.events')
             ->assertJsonPath('data.events.0.id', $event->id)
-            ->assertJsonPath('data.events.0.confirmed', true)
-            ->assertJsonPath('data.events.0.attended', false);
+            ->assertJsonPath('data.events.0.contact_id', $company->id);
     }
 
     public function test_contact_detail_returns_empty_relation_arrays(): void

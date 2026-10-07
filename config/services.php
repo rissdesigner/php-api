@@ -28,6 +28,14 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'banxico' => [
+        'token' => env('BANXICO_TOKEN'),
+        'url' => env('BANXICO_URL', 'https://www.banxico.org.mx/SieAPIRest/service/v1'),
+        'series' => env('BANXICO_USD_SERIES', 'SF43718'),
+        'timeout' => (int) env('BANXICO_TIMEOUT', 5),
+        'timezone' => env('BANXICO_TIMEZONE', 'America/Mexico_City'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

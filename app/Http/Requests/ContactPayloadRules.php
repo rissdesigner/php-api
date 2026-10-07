@@ -3,12 +3,10 @@
 namespace App\Http\Requests;
 
 use App\Enums\ContactMethod;
-use App\Enums\EventType;
 use App\Enums\Language;
 use App\Models\Contact;
 use App\Models\ContactBusiness;
 use App\Models\Country;
-use App\Models\Event;
 use App\Models\Status;
 use App\Models\User;
 use Illuminate\Validation\Rule;
@@ -100,29 +98,6 @@ trait ContactPayloadRules
             'phones.*.type' => ['required', Rule::in(['personal', 'business'])],
             'phones.*.main' => ['sometimes', 'boolean'],
             'phones.*.description' => ['sometimes', 'nullable', 'string', 'max:255'],
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function eventFieldRules(): array
-    {
-        return [
-            'events' => ['sometimes', 'array'],
-            'events.*.id' => ['sometimes', 'integer', Rule::exists(Event::class, 'id')],
-            'events.*.name' => ['required', 'string', 'max:255'],
-            'events.*.type' => ['required', Rule::enum(EventType::class)],
-            'events.*.description' => ['sometimes', 'nullable', 'string'],
-            'events.*.start_at' => ['required', 'date'],
-            'events.*.end_at' => ['sometimes', 'nullable', 'date', 'after_or_equal:events.*.start_at'],
-            'events.*.status' => ['sometimes', 'string', 'max:255'],
-            'events.*.minutes' => ['sometimes', 'nullable', 'string'],
-            'events.*.notes' => ['sometimes', 'nullable', 'string'],
-            'events.*.location' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'events.*.user_id' => ['sometimes', 'integer', Rule::exists(User::class, 'id')],
-            'events.*.confirmed' => ['sometimes', 'boolean'],
-            'events.*.attended' => ['sometimes', 'boolean'],
         ];
     }
 

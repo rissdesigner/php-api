@@ -2,18 +2,18 @@
 
 namespace App\Services;
 
-use App\Enums\LogPriority;
-use App\Enums\LogVisibility;
 use App\Enums\StatusLifecycle;
 use App\Enums\StatusType;
 use App\Enums\TagType;
 use App\Models\Contact;
+use App\Models\Invoice;
 use App\Models\Opportunity;
+use App\Models\Quote;
 use App\Models\Sale;
-use App\Models\SaleLog;
 use App\Models\Status;
 use App\Models\Tag;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -23,6 +23,7 @@ class OpportunityService
     public function __construct(
         private SaleService $sales,
         private SequenceService $sequences,
+        private SaleLogService $logs,
     ) {}
 
     /**
@@ -97,9 +98,41 @@ class OpportunityService
         });
     }
 
-    public function destroy(Opportunity $opportunity): void
+    public function destroy(Opportunity $opportunity, User $actor, string $reason): void
     {
-        $opportunity->delete();
+        if ($this->hasCompletedDocument($opportunity)) {
+            throw ValidationException::withMessages([
+                'status_id' => __('The record cannot be deleted because it has a completed document.'),
+            ]);
+        }
+
+        DB::transaction(function () use ($opportunity, $actor, $reason): void {
+            $this->logs->record(
+                $opportunity->sale_id,
+                __('Opportunity :opportunity deleted', ['opportunity' => $opportunity->slug]),
+                $actor,
+                $reason
+            );
+            $opportunity->update(['deleted_reason' => $reason]);
+            $opportunity->delete();
+        });
+    }
+
+    public function markAsWon(Opportunity $opportunity, User $actor): void
+    {
+        $won = Status::query()->where('code', 'OPP_WON')->firstOrFail();
+
+        if ((int) $opportunity->status_id === $won->id) {
+            return;
+        }
+
+        $previous = $opportunity->status;
+        $opportunity->update([
+            'status_id' => $won->id,
+            'lost_reason_id' => null,
+            'closed_at' => $this->resolveClosedAt($won),
+        ]);
+        $this->logs->recordStatusChange($opportunity->sale_id, $previous, $won, $actor);
     }
 
     /**
@@ -113,6 +146,12 @@ class OpportunityService
             $this->validateLostReason($status, $data['lost_reason_id'] ?? null);
             $statusChanged = (int) $opportunity->status_id !== $status->id;
 
+            if ($statusChanged && $previous?->status === StatusLifecycle::Completed && $opportunity->hasBlockingInvoice()) {
+                throw ValidationException::withMessages([
+                    'status_id' => __('The status cannot be changed while there is an active invoice.'),
+                ]);
+            }
+
             $opportunity->fill([
                 'status_id' => $status->id,
                 'lost_reason_id' => $status->status === StatusLifecycle::Cancel ? $data['lost_reason_id'] : null,
@@ -121,21 +160,20 @@ class OpportunityService
             $opportunity->save();
 
             if ($statusChanged) {
-                $oldName = $previous?->localizedName($actor->language) ?? '-';
-                $newName = $status->localizedName($actor->language);
-
-                SaleLog::query()->create([
-                    'sale_id' => $opportunity->sale_id,
-                    'name' => "{$oldName} => {$newName}",
-                    'type' => LogVisibility::Public,
-                    'priority' => LogPriority::Medium,
-                    'created_by' => $actor->id,
-                    'updated_by' => $actor->id,
-                ]);
+                $this->logs->recordStatusChange($opportunity->sale_id, $previous, $status, $actor);
             }
 
             return $opportunity;
         });
+    }
+
+    private function hasCompletedDocument(Opportunity $opportunity): bool
+    {
+        $completed = fn (Builder $status) => $status->lifecycle(StatusLifecycle::Completed);
+
+        return $opportunity->status()->lifecycle(StatusLifecycle::Completed)->exists()
+            || Quote::query()->where('sale_id', $opportunity->sale_id)->whereHas('status', $completed)->exists()
+            || Invoice::query()->where('sale_id', $opportunity->sale_id)->whereHas('status', $completed)->exists();
     }
 
     private function resolveStatus(int $statusId): Status

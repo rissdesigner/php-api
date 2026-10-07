@@ -19,7 +19,7 @@ class ContactsIndexTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_contacts_default_to_id_ascending_and_twenty_per_page(): void
+    public function test_contacts_default_to_id_descending_and_twenty_per_page(): void
     {
         $auth = User::factory()->create(['role' => 'admin']);
         Contact::factory()->count(21)->create(['user_id' => $auth->id]);
@@ -29,7 +29,7 @@ class ContactsIndexTest extends TestCase
 
         $ids = collect($response->json('data'))->pluck('id')->all();
         $sorted = $ids;
-        sort($sorted);
+        rsort($sorted);
 
         $response->assertOk()
             ->assertJsonPath('meta.per_page', 20)
@@ -392,7 +392,7 @@ class ContactsIndexTest extends TestCase
         }
     }
 
-    public function test_contacts_allow_up_to_two_hundred_per_page(): void
+    public function test_contacts_allow_up_to_one_thousand_per_page(): void
     {
         $auth = User::factory()->create(['role' => 'admin']);
         Contact::factory()->count(205)->create(['user_id' => $auth->id]);
@@ -405,7 +405,7 @@ class ContactsIndexTest extends TestCase
             ->assertJsonCount(200, 'data');
 
         $this->withToken($token)
-            ->getJson('/api/contacts?per_page=201')
+            ->getJson('/api/contacts?per_page=1001')
             ->assertUnprocessable();
     }
 }

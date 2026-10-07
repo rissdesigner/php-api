@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Enums\LogPriority;
 use App\Enums\LogReaction;
+use App\Enums\LogVisibility;
 use App\Models\Sale;
 use App\Models\SaleLog;
 use App\Models\SaleLogAttachment;
 use App\Models\SaleLogReaction;
+use App\Models\Status;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +37,26 @@ class SaleLogService
                 'updated_by' => $actor->id,
             ]);
         });
+    }
+
+    public function record(int $saleId, string $name, User $actor, ?string $description = null): SaleLog
+    {
+        return SaleLog::query()->create([
+            'sale_id' => $saleId,
+            'name' => $name,
+            'description' => $description,
+            'type' => LogVisibility::Public,
+            'priority' => LogPriority::Medium,
+            'created_by' => $actor->id,
+            'updated_by' => $actor->id,
+        ]);
+    }
+
+    public function recordStatusChange(int $saleId, ?Status $previous, Status $next, User $actor): SaleLog
+    {
+        $oldName = $previous?->localizedName($actor->language) ?? '-';
+
+        return $this->record($saleId, "{$oldName} => {$next->localizedName($actor->language)}", $actor);
     }
 
     /**

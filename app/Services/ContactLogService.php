@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\LogPriority;
 use App\Enums\LogReaction;
+use App\Enums\LogVisibility;
 use App\Models\Contact;
 use App\Models\ContactLog;
 use App\Models\ContactLogAttachment;
@@ -34,6 +36,19 @@ class ContactLogService
                 'updated_by' => $actor->id,
             ]);
         });
+    }
+
+    public function record(Contact $contact, string $name, User $actor, ?string $description = null): ContactLog
+    {
+        return ContactLog::query()->create([
+            'contact_id' => $contact->id,
+            'name' => $name,
+            'description' => $description,
+            'type' => LogVisibility::Public,
+            'priority' => LogPriority::Medium,
+            'created_by' => $actor->id,
+            'updated_by' => $actor->id,
+        ]);
     }
 
     /**

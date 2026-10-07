@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 
 trait InvoicePayloadRules
 {
-    use DocumentItemPayloadRules;
+    use DocumentItemPayloadRules, ValidatesDocumentItemPricing;
 
     /**
      * @return array<string, mixed>
@@ -27,5 +27,10 @@ trait InvoicePayloadRules
             'status_id' => ['required', 'integer', Rule::exists(Status::class, 'id')],
             'currency_id' => ['required', 'integer', Rule::exists(Currency::class, 'id')],
         ], $this->documentDiscountRules(), $this->documentItemRules());
+    }
+
+    protected function discountNotAllowedMessage(): string
+    {
+        return __('You are not allowed to apply discounts on an invoice.');
     }
 }

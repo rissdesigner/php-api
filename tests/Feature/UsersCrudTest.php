@@ -180,17 +180,30 @@ class UsersCrudTest extends TestCase
         $user->createToken('api');
 
         $this->actingAsApi($actor)
-            ->deleteJson("/api/user/{$user->id}")
+            ->deleteJson("/api/user/{$user->id}", ['reason' => 'Duplicated record'])
             ->assertOk()
             ->assertJsonPath('message', 'Deleted.');
 
-        $this->assertSoftDeleted($user);
+        $this->assertSoftDeleted('users', ['id' => $user->id, 'deleted_reason' => 'Duplicated record']);
         $this->assertSame($actor->id, $user->fresh()->updated_by);
         $this->assertSame(0, PersonalAccessToken::query()->where('tokenable_id', $user->id)->count());
 
         $this->actingAsApi($actor)
             ->getJson("/api/user/{$user->id}")
             ->assertNotFound();
+    }
+
+    public function test_deleting_a_user_requires_a_reason(): void
+    {
+        $actor = User::factory()->create(['language' => Language::English, 'role' => 'admin']);
+        $user = User::factory()->create();
+
+        $this->actingAsApi($actor)
+            ->deleteJson("/api/user/{$user->id}", ['reason' => ''])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('reason');
+
+        $this->assertNotSoftDeleted($user);
     }
 
     public function test_changing_email_clears_email_verified_at(): void

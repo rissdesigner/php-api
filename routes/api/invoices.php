@@ -8,3 +8,5 @@ Route::post('/invoice', [InvoiceController::class, 'store']);
 Route::get('/invoice/{invoice}', [InvoiceController::class, 'show']);
 Route::put('/invoice/{invoice}', [InvoiceController::class, 'update']);
 Route::delete('/invoice/{invoice}', [InvoiceController::class, 'destroy']);
+Route::post('/invoice/{invoice}/attachment', [InvoiceController::class, 'storeAttachment']);
+Route::delete('/invoice/{invoice}/attachment/{attachment}', [InvoiceController::class, 'destroyAttachment']);

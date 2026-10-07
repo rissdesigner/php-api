@@ -124,7 +124,7 @@ class UserImageTest extends TestCase
             ->assertOk();
 
         $this->actingAsApi($actor)
-            ->deleteJson("/api/user/{$user->id}")
+            ->deleteJson("/api/user/{$user->id}", ['reason' => 'Duplicated record'])
             ->assertOk();
 
         Storage::disk('public')->assertMissing($path);

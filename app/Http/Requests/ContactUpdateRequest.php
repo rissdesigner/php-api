@@ -24,7 +24,6 @@ class ContactUpdateRequest extends FormRequest
             $this->phoneFieldRules(),
             ['addresses' => ['sometimes', 'array']],
             $this->addressFieldRules('addresses.*'),
-            $this->eventFieldRules(),
             $this->relatedContactFieldRules(),
         );
     }

@@ -27,6 +27,7 @@ class SaleResource extends JsonResource
             ),
             'quotes' => QuoteListResource::collection($this->whenLoaded('quotes')),
             'invoices' => InvoiceListResource::collection($this->whenLoaded('invoices')),
+            'payments' => PaymentResource::collection($this->whenLoaded('payments')),
         ];
     }
 }

@@ -109,6 +109,8 @@ class PermissionCatalogSeeder extends Seeder
             $this->opportunitiesGroup(),
             $this->quotesGroup(),
             $this->invoicesGroup(),
+            $this->paymentsGroup(),
+            $this->eventsGroup(),
             $this->usersGroup(),
             $this->administrationGroup(),
         ];
@@ -521,7 +523,11 @@ class PermissionCatalogSeeder extends Seeder
                     'Update an invoice.',
                     'Editar una factura.',
                     3,
-                    [$this->route('PUT', 'invoice/{invoice}')]
+                    [
+                        $this->route('PUT', 'invoice/{invoice}'),
+                        $this->route('POST', 'invoice/{invoice}/attachment'),
+                        $this->route('DELETE', 'invoice/{invoice}/attachment/{attachment}'),
+                    ]
                 ),
                 $this->permission(
                     'DELETE_INVOICE_ID',
@@ -539,13 +545,138 @@ class PermissionCatalogSeeder extends Seeder
     /**
      * @return array<string, mixed>
      */
+    private function paymentsGroup(): array
+    {
+        return [
+            'slug' => 'payments',
+            'name' => 'Payments',
+            'name_es' => 'Pagos',
+            'sort_order' => 6,
+            'permissions' => [
+                $this->permission(
+                    'GET_PAYMENTS',
+                    'View payments',
+                    'Ver pagos',
+                    'View the payments list and payment detail.',
+                    'Ver el listado y el detalle de pagos.',
+                    1,
+                    [
+                        $this->route('GET', 'payments'),
+                        $this->route('GET', 'payment/{payment}'),
+                        $this->route('GET', 'payment-methods'),
+                        $this->route('GET', 'statuses/{statusType}'),
+                    ]
+                ),
+                $this->permission(
+                    'POST_PAYMENT',
+                    'Create payment',
+                    'Crear pago',
+                    'Register a payment.',
+                    'Registrar un pago.',
+                    2,
+                    [
+                        $this->route('POST', 'payment'),
+                        $this->route('GET', 'payment-methods'),
+                        $this->route('GET', 'statuses/{statusType}'),
+                    ]
+                ),
+                $this->permission(
+                    'PUT_PAYMENT_ID',
+                    'Update payment',
+                    'Editar pago',
+                    'Update a payment.',
+                    'Editar un pago.',
+                    3,
+                    [$this->route('PUT', 'payment/{payment}')]
+                ),
+                $this->permission(
+                    'DELETE_PAYMENT_ID',
+                    'Delete payment',
+                    'Eliminar pago',
+                    'Delete a payment.',
+                    'Eliminar un pago.',
+                    4,
+                    [$this->route('DELETE', 'payment/{payment}')]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function eventsGroup(): array
+    {
+        return [
+            'slug' => 'events',
+            'name' => 'Events',
+            'name_es' => 'Eventos',
+            'sort_order' => 7,
+            'permissions' => [
+                $this->permission(
+                    'GET_EVENTS',
+                    'View events',
+                    'Ver eventos',
+                    'View the events list and event detail.',
+                    'Ver el listado y el detalle de eventos.',
+                    1,
+                    [
+                        $this->route('GET', 'events'),
+                        $this->route('GET', 'event/{event}'),
+                        $this->route('GET', 'event-types'),
+                        $this->route('GET', 'statuses/{statusType}'),
+                    ]
+                ),
+                $this->permission(
+                    'POST_EVENT',
+                    'Create event',
+                    'Crear evento',
+                    'Create an event and assign its contacts.',
+                    'Crear un evento y asignar sus contactos.',
+                    2,
+                    [
+                        $this->route('POST', 'event'),
+                        $this->route('GET', 'event-types'),
+                        $this->route('GET', 'statuses/{statusType}'),
+                    ]
+                ),
+                $this->permission(
+                    'PUT_EVENT_ID',
+                    'Update event',
+                    'Editar evento',
+                    'Update an event, its contact or its status.',
+                    'Editar un evento, su contacto o su estatus.',
+                    3,
+                    [
+                        $this->route('PUT', 'event/{event}'),
+                        $this->route('POST', 'event/{event}/status'),
+                        $this->route('GET', 'event-types'),
+                        $this->route('GET', 'statuses/{statusType}'),
+                    ]
+                ),
+                $this->permission(
+                    'DELETE_EVENT_ID',
+                    'Delete event',
+                    'Eliminar evento',
+                    'Delete an event.',
+                    'Eliminar un evento.',
+                    4,
+                    [$this->route('DELETE', 'event/{event}')]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function usersGroup(): array
     {
         return [
             'slug' => 'users',
             'name' => 'Users',
             'name_es' => 'Usuarios',
-            'sort_order' => 6,
+            'sort_order' => 8,
             'permissions' => [
                 $this->permission(
                     'GET_USERS',
@@ -684,7 +815,7 @@ class PermissionCatalogSeeder extends Seeder
             'slug' => 'administration',
             'name' => 'Administration',
             'name_es' => 'Administración',
-            'sort_order' => 7,
+            'sort_order' => 9,
             'permissions' => [
                 $this->permission(
                     'GET_PERMISSION_GROUPS',

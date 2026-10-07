@@ -48,7 +48,33 @@ class StatusSeeder extends Seeder
             ));
         }
 
-        return $this->statuses();
+        $allowedTypes = $this->allowedTypes();
+
+        if ($allowedTypes === null) {
+            return $this->statuses();
+        }
+
+        return array_values(array_filter(
+            $this->statuses(),
+            fn (array $status): bool => in_array($status['type'], $allowedTypes, true)
+        ));
+    }
+
+    /**
+     * On MySQL the type column is an ENUM that later migrations widen, so earlier
+     * migrations running this seeder must skip the types the column does not accept yet.
+     *
+     * @return list<string>|null
+     */
+    private function allowedTypes(): ?array
+    {
+        $column = collect(Schema::getColumns((new Status)->getTable()))->firstWhere('name', 'type');
+
+        if (! preg_match('/^enum\((.*)\)$/i', (string) ($column['type'] ?? ''), $matches)) {
+            return null;
+        }
+
+        return str_getcsv($matches[1], ',', "'");
     }
 
     private function supportsExtendedStatusTypes(): bool
@@ -104,6 +130,10 @@ class StatusSeeder extends Seeder
             ['code' => 'PAY_DRAFT', 'name' => 'Draft', 'name_spanish' => 'Borrador', 'order' => 1, 'priority' => 10, 'color' => '#3B82F6', 'type' => 'payment', 'status' => 'active'],
             ['code' => 'PAY_APPLIED', 'name' => 'Applied', 'name_spanish' => 'Aplicado', 'order' => 2, 'priority' => 20, 'color' => '#22C55E', 'type' => 'payment', 'status' => 'completed'],
             ['code' => 'PAY_CANCEL', 'name' => 'Cancel', 'name_spanish' => 'Cancelado', 'order' => 3, 'priority' => 30, 'color' => '#EF4444', 'type' => 'payment', 'status' => 'cancel'],
+            ['code' => 'EV_PENDING', 'name' => 'Pending', 'name_spanish' => 'Pendiente', 'order' => 1, 'priority' => 10, 'color' => '#3B82F6', 'type' => 'event', 'status' => 'active'],
+            ['code' => 'EV_RESCHEDULED', 'name' => 'Rescheduled', 'name_spanish' => 'Reagendado', 'order' => 2, 'priority' => 20, 'color' => '#F59E0B', 'type' => 'event', 'status' => 'active'],
+            ['code' => 'EV_COMPLETED', 'name' => 'Completed', 'name_spanish' => 'Realizado', 'order' => 3, 'priority' => 30, 'color' => '#22C55E', 'type' => 'event', 'status' => 'completed'],
+            ['code' => 'EV_CANCELLED', 'name' => 'Cancelled', 'name_spanish' => 'Cancelado', 'order' => 4, 'priority' => 40, 'color' => '#EF4444', 'type' => 'event', 'status' => 'cancel'],
         ];
     }
 

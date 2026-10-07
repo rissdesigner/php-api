@@ -2,27 +2,38 @@
 
 namespace App\Models;
 
+use App\Concerns\AppliesListFilters;
+use App\Enums\EventDirection;
+use App\Enums\EventOutcome;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Event extends Model
 {
-    use SoftDeletes;
+    use AppliesListFilters, SoftDeletes;
 
     protected $fillable = [
+        'contact_id',
         'name',
-        'type',
+        'event_type_id',
+        'status_id',
+        'direction',
+        'outcome',
         'description',
         'start_at',
+        'duration_minutes',
         'end_at',
-        'status',
+        'completed_at',
         'minutes',
         'notes',
         'location',
+        'sale_id',
+        'opportunity_id',
         'user_id',
         'updated_by',
+        'deleted_reason',
     ];
 
     protected function casts(): array
@@ -30,7 +41,32 @@ class Event extends Model
         return [
             'start_at' => 'datetime',
             'end_at' => 'datetime',
+            'completed_at' => 'datetime',
+            'duration_minutes' => 'integer',
+            'minutes' => 'integer',
+            'direction' => EventDirection::class,
+            'outcome' => EventOutcome::class,
         ];
+    }
+
+    public function eventType(): BelongsTo
+    {
+        return $this->belongsTo(EventType::class);
+    }
+
+    public function status(): BelongsTo
+    {
+        return $this->belongsTo(Status::class);
+    }
+
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(Sale::class);
+    }
+
+    public function opportunity(): BelongsTo
+    {
+        return $this->belongsTo(Opportunity::class);
     }
 
     public function user(): BelongsTo
@@ -43,11 +79,63 @@ class Event extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
-    public function contacts(): BelongsToMany
+    public function contact(): BelongsTo
     {
-        return $this->belongsToMany(Contact::class, 'contact_event')
-            ->using(ContactEvent::class)
-            ->withPivot(['confirmed', 'attended'])
-            ->wherePivotNull('deleted_at');
+        return $this->belongsTo(Contact::class);
+    }
+
+    /**
+     * @param  Builder<Event>  $query
+     * @param  array<string, mixed>  $filters
+     */
+    public function scopeApplyFilters(Builder $query, array $filters): void
+    {
+        foreach ($filters as $column => $value) {
+            match ($column) {
+                'name', 'location' => $query->whereLike(
+                    'events.'.$column,
+                    '%'.$this->escapeLike((string) $value).'%'
+                ),
+                'id', 'sale_id', 'opportunity_id' => $query->where('events.'.$column, $value),
+                'contact_id', 'event_type_id', 'status_id', 'user_id', 'direction', 'outcome' => $this->constrainExactOrIn(
+                    $query,
+                    'events.'.$column,
+                    (string) $value
+                ),
+                'contact_name' => $query->whereHas(
+                    'contact',
+                    fn (Builder $contact) => $contact->whereLike(
+                        'contacts.name',
+                        '%'.$this->escapeLike((string) $value).'%'
+                    )
+                ),
+                'start_at', 'end_at', 'completed_at', 'created_at' => $this->constrainDateRange(
+                    $query,
+                    'events.'.$column,
+                    (string) $value
+                ),
+                default => null,
+            };
+        }
+    }
+
+    /**
+     * @param  Builder<Event>  $query
+     */
+    public function scopeApplySort(Builder $query, string $column, string $direction): void
+    {
+        $direction = $direction === 'desc' ? 'desc' : 'asc';
+        $sortable = [
+            'id', 'contact_id', 'name', 'event_type_id', 'status_id', 'direction', 'outcome', 'user_id', 'location', 'start_at',
+            'duration_minutes', 'end_at', 'completed_at', 'created_at',
+        ];
+
+        if (! in_array($column, $sortable, true)) {
+            $query->orderByDesc('events.start_at');
+
+            return;
+        }
+
+        $query->orderBy('events.'.$column, $direction)->orderByDesc('events.id');
     }
 }

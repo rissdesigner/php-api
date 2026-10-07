@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\DestroyRequest;
 use App\Http\Requests\UserConfigRequest;
 use App\Http\Requests\UserImageStoreRequest;
 use App\Http\Requests\UserIndexRequest;
@@ -62,9 +63,9 @@ class UserController extends Controller
         return new UserDetailResource($this->loadDetail($user));
     }
 
-    public function destroy(Request $request, User $user): JsonResponse
+    public function destroy(DestroyRequest $request, User $user): JsonResponse
     {
-        $this->users->destroy($user, $request->user());
+        $this->users->destroy($user, $request->user(), $request->validated('reason'));
 
         return response()->json(['message' => __('Deleted.')]);
     }

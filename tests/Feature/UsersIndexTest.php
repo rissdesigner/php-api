@@ -13,7 +13,7 @@ class UsersIndexTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_users_default_to_id_ascending_and_twenty_per_page(): void
+    public function test_users_default_to_id_descending_and_twenty_per_page(): void
     {
         $auth = User::factory()->create(['role' => 'admin']);
         User::factory()->count(20)->create();
@@ -29,9 +29,9 @@ class UsersIndexTest extends TestCase
             ->assertJsonCount(20, 'data');
 
         $sorted = $ids;
-        sort($sorted);
+        rsort($sorted);
         $this->assertSame($sorted, $ids);
-        $this->assertSame($auth->id, $ids[0]);
+        $this->assertSame(User::query()->max('id'), $ids[0]);
     }
 
     public function test_users_can_be_sorted_by_login_ascending_and_descending(): void

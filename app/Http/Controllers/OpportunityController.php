@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\DestroyRequest;
 use App\Http\Requests\OpportunityIndexRequest;
 use App\Http\Requests\OpportunityStatusUpdateRequest;
 use App\Http\Requests\OpportunityStoreRequest;
@@ -11,7 +12,6 @@ use App\Http\Resources\OpportunityListResource;
 use App\Models\Opportunity;
 use App\Services\OpportunityService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class OpportunityController extends Controller
@@ -63,9 +63,9 @@ class OpportunityController extends Controller
         return new OpportunityDetailResource($this->loadDetail($opportunity));
     }
 
-    public function destroy(Request $request, Opportunity $opportunity): JsonResponse
+    public function destroy(DestroyRequest $request, Opportunity $opportunity): JsonResponse
     {
-        $this->opportunities->destroy($opportunity);
+        $this->opportunities->destroy($opportunity, $request->user(), $request->validated('reason'));
 
         return response()->json(['message' => __('Deleted.')]);
     }

@@ -88,12 +88,12 @@ class UserService
         return $user;
     }
 
-    public function destroy(User $user, User $actor): void
+    public function destroy(User $user, User $actor, string $reason): void
     {
         $this->deleteStoredImage($user);
         Storage::disk('public')->deleteDirectory('users/'.$user->id);
 
-        $user->update(['updated_by' => $actor->id]);
+        $user->update(['updated_by' => $actor->id, 'deleted_reason' => $reason]);
         $user->tokens()->delete();
         $user->delete();
     }

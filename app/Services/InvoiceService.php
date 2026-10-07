@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Enums\DiscountType;
+use App\Enums\StatusLifecycle;
 use App\Enums\StatusType;
 use App\Models\Contact;
 use App\Models\Currency;
 use App\Models\Invoice;
+use App\Models\InvoiceAttachment;
 use App\Models\InvoiceItem;
 use App\Models\InvoiceItemTax;
 use App\Models\Product;
@@ -14,7 +16,9 @@ use App\Models\Quote;
 use App\Models\Sale;
 use App\Models\Status;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class InvoiceService
@@ -23,6 +27,11 @@ class InvoiceService
         private SaleService $sales,
         private SequenceService $sequences,
         private DocumentTotalsCalculator $totals,
+        private SaleLogService $logs,
+        private QuoteService $quotes,
+        private OpportunityService $opportunities,
+        private ContactService $contacts,
+        private ExchangeRateService $exchangeRates,
     ) {}
 
     /**
@@ -45,14 +54,12 @@ class InvoiceService
                 ]);
             }
 
-            if (! empty($data['quote_id'])) {
-                $quote = Quote::query()->findOrFail($data['quote_id']);
+            $quote = empty($data['quote_id']) ? null : Quote::query()->findOrFail($data['quote_id']);
 
-                if ($quote->sale_id !== $sale->id) {
-                    throw ValidationException::withMessages([
-                        'quote_id' => __('The quote does not belong to this sale.'),
-                    ]);
-                }
+            if ($quote !== null && $quote->sale_id !== $sale->id) {
+                throw ValidationException::withMessages([
+                    'quote_id' => __('The quote does not belong to this sale.'),
+                ]);
             }
 
             $itemsInput = $this->normalizeItems($data['items'] ?? []);
@@ -71,7 +78,7 @@ class InvoiceService
                 'due_date' => $data['due_date'],
                 'status_id' => $status->id,
                 'currency_id' => $currency->id,
-                'exchange_rate' => $currency->rate,
+                'exchange_rate' => $this->exchangeRates->rateFor($currency),
                 'subtotal' => $totals['subtotal'],
                 'discount' => $data['discount'] ?? 0,
                 'discount_type' => $data['discount_type'] ?? DiscountType::Fixed->value,
@@ -83,6 +90,10 @@ class InvoiceService
 
             $this->persistItems($invoice, $data['items'] ?? [], $totals['items']);
 
+            if ($quote !== null && in_array($status->status, [StatusLifecycle::Active, StatusLifecycle::Completed], true)) {
+                $this->acceptQuote($quote, $invoice, $actor);
+            }
+
             return $invoice->load('items.taxes');
         });
     }
@@ -90,10 +101,12 @@ class InvoiceService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(Invoice $invoice, array $data): Invoice
+    public function update(Invoice $invoice, array $data, User $actor): Invoice
     {
-        return DB::transaction(function () use ($invoice, $data): Invoice {
+        return DB::transaction(function () use ($invoice, $data, $actor): Invoice {
+            $previous = $invoice->status;
             $status = $this->resolveStatus($data['status_id']);
+            $statusChanged = (int) $invoice->status_id !== $status->id;
             $currency = Currency::query()->findOrFail($data['currency_id']);
             $itemsInput = $this->normalizeItems($data['items']);
             $totals = $this->totals->calculate(
@@ -107,7 +120,7 @@ class InvoiceService
                 'due_date' => $data['due_date'],
                 'status_id' => $status->id,
                 'currency_id' => $currency->id,
-                'exchange_rate' => $currency->rate,
+                'exchange_rate' => $this->exchangeRates->rateFor($currency),
                 'subtotal' => $totals['subtotal'],
                 'discount' => $data['discount'] ?? 0,
                 'discount_type' => $data['discount_type'] ?? DiscountType::Fixed->value,
@@ -115,6 +128,7 @@ class InvoiceService
                 'total' => $totals['total'],
                 'notes' => $data['notes'] ?? null,
             ]);
+            $this->assertPaidStatusCanChange($invoice, $previous, $statusChanged);
             $invoice->save();
 
             $invoice->items()->each(function (InvoiceItem $item): void {
@@ -124,13 +138,81 @@ class InvoiceService
 
             $this->persistItems($invoice, $data['items'], $totals['items']);
 
+            if ($statusChanged) {
+                $this->logs->recordStatusChange($invoice->sale_id, $previous, $status, $actor);
+            }
+
             return $invoice->load('items.taxes');
         });
     }
 
-    public function destroy(Invoice $invoice): void
+    public function destroy(Invoice $invoice, User $actor, string $reason): void
     {
-        $invoice->delete();
+        if ($invoice->status()->lifecycle(StatusLifecycle::Completed)->exists()) {
+            throw ValidationException::withMessages([
+                'status_id' => __('The record cannot be deleted because it has a completed document.'),
+            ]);
+        }
+
+        DB::transaction(function () use ($invoice, $actor, $reason): void {
+            $this->logs->record(
+                $invoice->sale_id,
+                __('Invoice :invoice deleted', ['invoice' => $invoice->slug]),
+                $actor,
+                $reason
+            );
+            $invoice->update(['deleted_reason' => $reason]);
+            $invoice->delete();
+        });
+    }
+
+    public function storeAttachment(Invoice $invoice, UploadedFile $file, User $actor): InvoiceAttachment
+    {
+        // Hashed filename: two CFDIs uploaded with the same client name must not overwrite each other.
+        $path = Storage::disk('public')->putFile("invoices/{$invoice->id}", $file);
+
+        return InvoiceAttachment::query()->create([
+            'invoice_id' => $invoice->id,
+            'path' => $path,
+            'original_name' => $file->getClientOriginalName(),
+            'created_by' => $actor->id,
+        ]);
+    }
+
+    /**
+     * Runs after the new totals are filled so the balance reflects the invoice being saved.
+     */
+    private function assertPaidStatusCanChange(Invoice $invoice, ?Status $previous, bool $statusChanged): void
+    {
+        if (! $statusChanged || $previous?->status !== StatusLifecycle::Completed) {
+            return;
+        }
+
+        if (bccomp($invoice->balance(), '0.01', 2) > 0) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'status_id' => __('The status of a fully paid invoice cannot be changed.'),
+        ]);
+    }
+
+    private function acceptQuote(Quote $quote, Invoice $invoice, User $actor): void
+    {
+        $this->logs->record(
+            $invoice->sale_id,
+            __('Invoice :invoice generated from quote :quote', ['invoice' => $invoice->slug, 'quote' => $quote->slug]),
+            $actor
+        );
+        $this->quotes->accept($quote, $actor);
+
+        $opportunity = $invoice->sale->opportunity;
+
+        if ($opportunity !== null) {
+            $this->opportunities->markAsWon($opportunity, $actor);
+        }
+
+        $this->contacts->markAsClient($invoice->contact, $actor);
     }
 
     private function resolveStatus(int $statusId): Status

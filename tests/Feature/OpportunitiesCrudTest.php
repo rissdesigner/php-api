@@ -78,7 +78,7 @@ class OpportunitiesCrudTest extends TestCase
             ->assertJsonPath('data.amount', '18000.00');
 
         $this->actingAsApi($actor)
-            ->deleteJson("/api/opportunity/{$opportunityId}")
+            ->deleteJson("/api/opportunity/{$opportunityId}", ['reason' => 'Duplicated record'])
             ->assertOk();
 
         $this->assertSoftDeleted('opportunities', ['id' => $opportunityId]);

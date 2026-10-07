@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Contact;
 use App\Models\Currency;
+use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\Status;
 use App\Models\Tax;
@@ -44,7 +45,9 @@ class SaleShowTest extends TestCase
         $saleId = $opportunity->json('data.sale_id');
         $quoteStatus = Status::query()->where('code', 'QT_SENT')->firstOrFail();
         $invoiceStatus = Status::query()->where('code', 'INV_OVERDUE')->firstOrFail();
-        $opportunityStatus = Status::query()->where('code', 'OPP_PROSPECTING')->firstOrFail();
+        // Invoicing the quote accepts it and wins the opportunity.
+        $acceptedStatus = Status::query()->where('code', 'QT_ACCEPTED')->firstOrFail();
+        $opportunityStatus = Status::query()->where('code', 'OPP_WON')->firstOrFail();
 
         $quote = $this->actingAsApi($actor)->postJson('/api/quote', [
             'contact_id' => $contact->id,
@@ -64,6 +67,16 @@ class SaleShowTest extends TestCase
             'status_id' => $invoiceStatus->id,
             'currency_id' => $mxn->id,
             'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ])->assertCreated();
+
+        $payment = $this->actingAsApi($actor)->postJson('/api/payment', [
+            'contact_id' => $contact->id,
+            'invoice_id' => $invoice->json('data.id'),
+            'status_id' => Status::query()->where('code', 'PAY_APPLIED')->value('id'),
+            'payment_date' => now()->toDateString(),
+            'amount' => 100,
+            'currency_id' => $mxn->id,
+            'payment_method_id' => PaymentMethod::query()->where('slug', 'transfer')->value('id'),
         ])->assertCreated();
 
         $other = $this->actingAsApi($actor)->postJson('/api/quote', [
@@ -89,15 +102,15 @@ class SaleShowTest extends TestCase
             ->assertJsonPath('data.opportunity.name', 'Enterprise deal')
             ->assertJsonPath('data.opportunity.amount', '15000.00')
             ->assertJsonPath('data.opportunity.status.id', $opportunityStatus->id)
-            ->assertJsonPath('data.opportunity.status.name', 'Prospecting')
-            ->assertJsonPath('data.opportunity.status.color', '#3B82F6')
+            ->assertJsonPath('data.opportunity.status.name', 'Won')
+            ->assertJsonPath('data.opportunity.status.color', '#22C55E')
             ->assertJsonCount(1, 'data.quotes')
             ->assertJsonPath('data.quotes.0.id', $quote->json('data.id'))
             ->assertJsonPath('data.quotes.0.slug', $quote->json('data.slug'))
             ->assertJsonPath('data.quotes.0.sale_slug', $opportunity->json('data.sale.slug'))
-            ->assertJsonPath('data.quotes.0.status.id', $quoteStatus->id)
-            ->assertJsonPath('data.quotes.0.status.name', 'Sent')
-            ->assertJsonPath('data.quotes.0.status.color', '#06B6D4')
+            ->assertJsonPath('data.quotes.0.status.id', $acceptedStatus->id)
+            ->assertJsonPath('data.quotes.0.status.name', 'Accepted')
+            ->assertJsonPath('data.quotes.0.status.color', '#22C55E')
             ->assertJsonCount(1, 'data.invoices')
             ->assertJsonPath('data.invoices.0.id', $invoice->json('data.id'))
             ->assertJsonPath('data.invoices.0.slug', $invoice->json('data.slug'))
@@ -105,6 +118,13 @@ class SaleShowTest extends TestCase
             ->assertJsonPath('data.invoices.0.status.id', $invoiceStatus->id)
             ->assertJsonPath('data.invoices.0.status.name', 'Overdue')
             ->assertJsonPath('data.invoices.0.status.color', '#F97316')
+            ->assertJsonCount(1, 'data.payments')
+            ->assertJsonPath('data.payments.0.id', $payment->json('data.id'))
+            ->assertJsonPath('data.payments.0.slug', $payment->json('data.slug'))
+            ->assertJsonPath('data.payments.0.invoice.slug', $invoice->json('data.slug'))
+            ->assertJsonPath('data.payments.0.sale_slug', $opportunity->json('data.sale.slug'))
+            ->assertJsonPath('data.payments.0.amount', '100.00')
+            ->assertJsonPath('data.payments.0.status.code', 'PAY_APPLIED')
             ->assertJsonMissing(['id' => $other->json('data.id')]);
     }
 

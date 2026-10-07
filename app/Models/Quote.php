@@ -30,6 +30,7 @@ class Quote extends Model
         'total',
         'notes',
         'created_by',
+        'deleted_reason',
     ];
 
     protected function casts(): array
@@ -88,6 +89,11 @@ class Quote extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);
+    }
+
+    public function hasBlockingInvoice(): bool
+    {
+        return $this->invoices()->blocking()->exists();
     }
 
     /**
@@ -171,23 +177,5 @@ class Quote extends Model
         }
 
         $query->orderBy('quotes.'.$column, $direction);
-    }
-
-    /**
-     * @param  Builder<Quote>  $query
-     */
-    private function constrainAmountMatch(Builder $query, string $column, string $value): void
-    {
-        $normalized = preg_replace('/[^\d.]/', '', $value) ?? '';
-        $normalized = rtrim($normalized, '.');
-
-        if ($normalized === '') {
-            return;
-        }
-
-        $query->whereRaw(
-            'CAST('.$column.' AS CHAR) LIKE ?',
-            ['%'.$this->escapeLike($normalized).'%']
-        );
     }
 }

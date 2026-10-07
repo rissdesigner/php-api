@@ -74,7 +74,7 @@ class QuotesCrudTest extends TestCase
             ->assertJsonCount(1, 'data.items');
 
         $this->actingAsApi($actor)
-            ->deleteJson("/api/quote/{$quoteId}")
+            ->deleteJson("/api/quote/{$quoteId}", ['reason' => 'Duplicated record'])
             ->assertOk();
 
         $this->assertSoftDeleted('quotes', ['id' => $quoteId]);

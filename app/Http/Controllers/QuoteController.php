@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\DestroyRequest;
 use App\Http\Requests\QuoteIndexRequest;
 use App\Http\Requests\QuoteStoreRequest;
 use App\Http\Requests\QuoteUpdateRequest;
@@ -51,14 +52,14 @@ class QuoteController extends Controller
 
     public function update(QuoteUpdateRequest $request, Quote $quote): QuoteDetailResource
     {
-        $quote = $this->quotes->update($quote, $request->validated());
+        $quote = $this->quotes->update($quote, $request->validated(), $request->user());
 
         return new QuoteDetailResource($this->loadDetail($quote));
     }
 
-    public function destroy(Request $request, Quote $quote): JsonResponse
+    public function destroy(DestroyRequest $request, Quote $quote): JsonResponse
     {
-        $this->quotes->destroy($quote);
+        $this->quotes->destroy($quote, $request->user(), $request->validated('reason'));
 
         return response()->json(['message' => __('Deleted.')]);
     }

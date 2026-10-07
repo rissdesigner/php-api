@@ -9,4 +9,5 @@ enum StatusType: string
     case Quote = 'quote';
     case Invoice = 'invoice';
     case Payment = 'payment';
+    case Event = 'event';
 }
