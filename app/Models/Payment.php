@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
+use App\Concerns\VisibleThroughSale;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,7 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Payment extends Model
 {
-    use AppliesListFilters, SoftDeletes;
+    use AppliesListFilters, SoftDeletes, VisibleThroughSale;
 
     public const UPDATED_AT = null;
 

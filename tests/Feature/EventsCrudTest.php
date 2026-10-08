@@ -89,6 +89,7 @@ class EventsCrudTest extends TestCase
             ->assertJsonPath('data.updated_by', $this->actor->id);
 
         $this->assertSame('2026-10-05 10:45:00', Event::query()->findOrFail($response->json('data.id'))->end_at->format('Y-m-d H:i:s'));
+        $this->assertDatabaseHas('events', ['id' => $response->json('data.id'), 'created_by' => $this->actor->id]);
 
         $this->api()->putJson('/api/event/'.$response->json('data.id'), $this->payload())
             ->assertOk()
@@ -99,6 +100,24 @@ class EventsCrudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.events.0.id', $response->json('data.id'))
             ->assertJsonPath('data.events.0.event_type.code', 'meeting');
+    }
+
+    public function test_events_get_a_sequential_folio_that_cannot_be_edited(): void
+    {
+        $year = now()->year;
+        $first = $this->storeEvent()->assertCreated();
+        $second = $this->storeEvent(['slug' => 'EV-1999-999999'])->assertCreated();
+
+        $first->assertJsonPath('data.slug', sprintf('EV-%d-000001', $year));
+        $second->assertJsonPath('data.slug', sprintf('EV-%d-000002', $year));
+
+        $this->api()->putJson('/api/event/'.$first->json('data.id'), $this->payload(['slug' => 'EV-1999-999999']))
+            ->assertOk()
+            ->assertJsonPath('data.slug', sprintf('EV-%d-000001', $year));
+        $this->api()->getJson('/api/events?filter[slug]='.$second->json('data.slug'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $second->json('data.id'));
     }
 
     public function test_update_moves_the_event_to_another_contact(): void

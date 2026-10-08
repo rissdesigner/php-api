@@ -12,6 +12,7 @@ use App\Http\Resources\OpportunityListResource;
 use App\Models\Opportunity;
 use App\Services\OpportunityService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class OpportunityController extends Controller
@@ -22,6 +23,7 @@ class OpportunityController extends Controller
     {
         return OpportunityListResource::collection(
             Opportunity::query()
+                ->visibleTo($request->user())
                 ->with(['sale:id,slug', 'contact:id,name', 'user:id,name,login', 'status', 'currency'])
                 ->applyFilters($request->filters())
                 ->applySort($request->sortColumn(), $request->sortDirection())
@@ -29,8 +31,10 @@ class OpportunityController extends Controller
         );
     }
 
-    public function show(Opportunity $opportunity): OpportunityDetailResource
+    public function show(Request $request, Opportunity $opportunity): OpportunityDetailResource
     {
+        abort_unless($opportunity->isVisibleTo($request->user()), 404);
+
         return new OpportunityDetailResource($this->loadDetail($opportunity));
     }
 

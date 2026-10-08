@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\VisibleToOwner;
 use App\Enums\ContactMethod;
 use App\Enums\Language;
 use Database\Factories\ContactFactory;
@@ -18,9 +19,10 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 class Contact extends Model
 {
     /** @use HasFactory<ContactFactory> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, VisibleToOwner;
 
     protected $fillable = [
+        'slug',
         'name',
         'type',
         'email',
@@ -29,6 +31,7 @@ class Contact extends Model
         'description',
         'client_at',
         'user_id',
+        'created_by',
         'company_id',
         'country_id',
         'contact_business_id',
@@ -62,7 +65,7 @@ class Contact extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'name', 'email', 'job_title', 'tax_id', 'description' => $query->whereLike(
+                'name', 'slug', 'email', 'job_title', 'tax_id', 'description' => $query->whereLike(
                     'contacts.'.$column,
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
@@ -129,7 +132,7 @@ class Contact extends Model
         }
 
         $sortable = [
-            'id', 'name', 'type', 'email', 'job_title', 'tax_id', 'description',
+            'id', 'slug', 'name', 'type', 'email', 'job_title', 'tax_id', 'description',
             'client_at', 'user_id', 'company_id', 'country_id', 'contact_business_id',
             'status_id', 'currency_id', 'contact_origin_id', 'score', 'language', 'contact_method', 'updated_by', 'created_at', 'updated_at',
         ];
@@ -435,6 +438,11 @@ class Contact extends Model
     public function updatedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function phones(): HasMany

@@ -10,6 +10,7 @@ use App\Http\Resources\PaymentResource;
 use App\Models\Payment;
 use App\Services\PaymentService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class PaymentController extends Controller
@@ -20,6 +21,7 @@ class PaymentController extends Controller
     {
         return PaymentResource::collection(
             Payment::query()
+                ->visibleTo($request->user())
                 ->with($this->relations())
                 ->applyFilters($request->filters())
                 ->applySort($request->sortColumn(), $request->sortDirection())
@@ -27,8 +29,10 @@ class PaymentController extends Controller
         );
     }
 
-    public function show(Payment $payment): PaymentResource
+    public function show(Request $request, Payment $payment): PaymentResource
     {
+        abort_unless($payment->isVisibleTo($request->user()), 404);
+
         return new PaymentResource($payment->load($this->relations()));
     }
 

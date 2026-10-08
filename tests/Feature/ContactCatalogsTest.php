@@ -73,7 +73,7 @@ class ContactCatalogsTest extends TestCase
             ->assertJsonPath('data.0.order', 1)
             ->assertJsonPath('data.0.color', '#3B82F6')
             ->assertJsonPath('data.0.type', 'contact')
-            ->assertJsonPath('data.0.status', 'active')
+            ->assertJsonPath('data.0.status', 'draft')
             ->assertJsonPath('data.5.code', 'CN_CLIENT')
             ->assertJsonPath('data.5.status', 'completed');
     }

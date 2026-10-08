@@ -13,6 +13,7 @@ use App\Models\Invoice;
 use App\Models\InvoiceAttachment;
 use App\Services\InvoiceService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class InvoiceController extends Controller
@@ -23,6 +24,7 @@ class InvoiceController extends Controller
     {
         return InvoiceListResource::collection(
             Invoice::query()
+                ->visibleTo($request->user())
                 ->with([
                     'sale:id,slug',
                     'contact:id,name',
@@ -38,8 +40,10 @@ class InvoiceController extends Controller
         );
     }
 
-    public function show(Invoice $invoice): InvoiceDetailResource
+    public function show(Request $request, Invoice $invoice): InvoiceDetailResource
     {
+        abort_unless($invoice->isVisibleTo($request->user()), 404);
+
         return new InvoiceDetailResource($this->loadDetail($invoice));
     }
 

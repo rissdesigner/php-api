@@ -213,7 +213,10 @@ class PaymentService
         }
 
         $next = Status::query()->where('code', $code)->firstOrFail();
-        $invoice->update(['status_id' => $next->id]);
+        $invoice->update([
+            'status_id' => $next->id,
+            'paid_at' => $code === 'INV_PAID' ? $invoice->payments()->applied()->max('payment_date') : null,
+        ]);
         $invoice->setRelation('status', $next);
         $this->logs->recordStatusChange($invoice->sale_id, $current, $next, $actor);
     }

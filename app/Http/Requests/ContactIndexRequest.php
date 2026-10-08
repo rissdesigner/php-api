@@ -11,6 +11,7 @@ class ContactIndexRequest extends PaginatedIndexRequest
     {
         return [
             'id',
+            'slug',
             'name',
             'type',
             'email',
@@ -45,6 +46,7 @@ class ContactIndexRequest extends PaginatedIndexRequest
     {
         return [
             'filter.id' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'filter.slug' => ['sometimes', 'string', 'max:255'],
             'filter.name' => ['sometimes', 'string', 'max:255'],
             'filter.type' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'filter.email' => ['sometimes', 'string', 'max:255'],

@@ -9,6 +9,7 @@ use App\Models\ContactBusiness;
 use App\Models\Country;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\SequenceService;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -22,6 +23,7 @@ class ContactFactory extends Factory
         $country = $this->catalogCountry();
 
         return [
+            'slug' => fn (): string => app(SequenceService::class)->generateFolio('contact'),
             'name' => $type === 'company' ? fake()->company() : fake()->name(),
             'type' => $type,
             'email' => fake()->optional()->safeEmail(),

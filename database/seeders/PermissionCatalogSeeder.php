@@ -113,6 +113,7 @@ class PermissionCatalogSeeder extends Seeder
             $this->eventsGroup(),
             $this->usersGroup(),
             $this->administrationGroup(),
+            $this->salesGoalsGroup(),
         ];
     }
 
@@ -872,6 +873,72 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('PUT', 'status/{status}'),
                         $this->route('DELETE', 'status/{status}'),
                     ]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function salesGoalsGroup(): array
+    {
+        return [
+            'slug' => 'sales_goals',
+            'name' => 'Sales goals',
+            'name_es' => 'Metas de venta',
+            'sort_order' => 10,
+            'permissions' => [
+                $this->permission(
+                    'SALES_GOALS_SUMMARY',
+                    'View goal summary',
+                    'Ver resumen de metas',
+                    'View the goal progress summary and the closing statements.',
+                    'Ver el resumen de avance de metas y los estados de cuenta de cierre.',
+                    1,
+                    [
+                        $this->route('GET', 'sales-goals/summary'),
+                        $this->route('GET', 'sales-goal-metrics'),
+                        $this->route('GET', 'sales-goal-payments'),
+                        $this->route('GET', 'sales-goal-payment/{salesGoalPayment}'),
+                    ]
+                ),
+                $this->permission(
+                    'SALES_GOALS_MANAGE',
+                    'Manage goals',
+                    'Administrar metas',
+                    'View, create, update and delete the monthly goals of each seller.',
+                    'Consultar, crear, editar y eliminar las metas mensuales de cada vendedor.',
+                    2,
+                    [
+                        $this->route('GET', 'sales-goals'),
+                        $this->route('GET', 'sales-goal-metrics'),
+                        $this->route('POST', 'sales-goal'),
+                        $this->route('GET', 'sales-goal/{salesGoal}'),
+                        $this->route('PUT', 'sales-goal/{salesGoal}'),
+                        $this->route('DELETE', 'sales-goal/{salesGoal}'),
+                    ]
+                ),
+                $this->permission(
+                    'SALES_GOALS_CLOSE',
+                    'Close goal periods',
+                    'Cerrar periodos de metas',
+                    'Close a seller period to generate the statement and delete the latest closing.',
+                    'Cerrar el periodo de un vendedor para generar su estado de cuenta y eliminar el último cierre.',
+                    3,
+                    [
+                        $this->route('POST', 'sales-goal/close'),
+                        $this->route('DELETE', 'sales-goal-payment/{salesGoalPayment}'),
+                    ]
+                ),
+                $this->permission(
+                    'SALES_GOALS_VIEW_ALL',
+                    'View goals of every seller',
+                    'Ver metas de todos los vendedores',
+                    'View the summary and statements of every seller, not only your own.',
+                    'Ver el resumen y los estados de cuenta de todos los vendedores, no solo los propios.',
+                    4,
+                    []
                 ),
             ],
         ];

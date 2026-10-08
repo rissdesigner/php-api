@@ -16,6 +16,7 @@ class EventIndexRequest extends PaginatedIndexRequest
     {
         return [
             'id',
+            'slug',
             'name',
             'event_type_id',
             'status_id',
@@ -42,6 +43,7 @@ class EventIndexRequest extends PaginatedIndexRequest
     {
         return [
             'filter.id' => ['sometimes', 'integer', 'min:1'],
+            'filter.slug' => ['sometimes', 'string', 'max:255'],
             'filter.name' => ['sometimes', 'string', 'max:255'],
             'filter.event_type_id' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'filter.status_id' => ['sometimes', 'nullable', 'string', 'max:2000'],

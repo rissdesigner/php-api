@@ -17,6 +17,7 @@ use App\Models\Sale;
 use App\Models\Status;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -77,6 +78,7 @@ class InvoiceService
                 'invoice_date' => $data['invoice_date'],
                 'due_date' => $data['due_date'],
                 'status_id' => $status->id,
+                'paid_at' => $status->status === StatusLifecycle::Completed ? now() : null,
                 'currency_id' => $currency->id,
                 'exchange_rate' => $this->exchangeRates->rateFor($currency),
                 'subtotal' => $totals['subtotal'],
@@ -90,7 +92,7 @@ class InvoiceService
 
             $this->persistItems($invoice, $data['items'] ?? [], $totals['items']);
 
-            if ($quote !== null && in_array($status->status, [StatusLifecycle::Active, StatusLifecycle::Completed], true)) {
+            if ($quote !== null && in_array($status->status, [StatusLifecycle::Draft, StatusLifecycle::Active, StatusLifecycle::Completed], true)) {
                 $this->acceptQuote($quote, $invoice, $actor);
             }
 
@@ -127,6 +129,7 @@ class InvoiceService
                 'tax' => $totals['tax'],
                 'total' => $totals['total'],
                 'notes' => $data['notes'] ?? null,
+                'paid_at' => $this->resolvePaidAt($invoice, $status),
             ]);
             $this->assertPaidStatusCanChange($invoice, $previous, $statusChanged);
             $invoice->save();
@@ -195,6 +198,15 @@ class InvoiceService
         throw ValidationException::withMessages([
             'status_id' => __('The status of a fully paid invoice cannot be changed.'),
         ]);
+    }
+
+    private function resolvePaidAt(Invoice $invoice, Status $status): ?Carbon
+    {
+        if ($status->status !== StatusLifecycle::Completed) {
+            return null;
+        }
+
+        return $invoice->paid_at ?? now();
     }
 
     private function acceptQuote(Quote $quote, Invoice $invoice, User $actor): void

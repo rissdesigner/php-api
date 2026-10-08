@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
+use App\Concerns\VisibleThroughSale;
 use App\Enums\DiscountType;
 use App\Enums\StatusLifecycle;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 class Invoice extends Model
 {
-    use AppliesListFilters, SoftDeletes;
+    use AppliesListFilters, SoftDeletes, VisibleThroughSale;
 
     protected $fillable = [
         'slug',
@@ -23,6 +24,7 @@ class Invoice extends Model
         'quote_id',
         'invoice_date',
         'due_date',
+        'paid_at',
         'status_id',
         'currency_id',
         'exchange_rate',
@@ -41,6 +43,7 @@ class Invoice extends Model
         return [
             'invoice_date' => 'date',
             'due_date' => 'date',
+            'paid_at' => 'datetime',
             'exchange_rate' => 'decimal:6',
             'subtotal' => 'decimal:2',
             'discount' => 'decimal:2',
@@ -143,7 +146,7 @@ class Invoice extends Model
     {
         $query->whereHas(
             'status',
-            fn (Builder $status) => $status->lifecycle(StatusLifecycle::Active, StatusLifecycle::Completed)
+            fn (Builder $status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active, StatusLifecycle::Completed)
         );
     }
 

@@ -73,10 +73,41 @@ class ContactsCrudTest extends TestCase
     {
         $actor = User::factory()->create(['role' => 'admin']);
 
-        $this->actingAsApi($actor)
+        $response = $this->actingAsApi($actor)
             ->postJson('/api/contact', [...$this->requiredContactPayload('person'), 'name' => 'Solo'])
             ->assertCreated()
             ->assertJsonPath('data.user_id', $actor->id);
+
+        $this->assertDatabaseHas('contacts', ['id' => $response->json('data.id'), 'created_by' => $actor->id]);
+    }
+
+    public function test_contacts_get_a_sequential_folio_that_cannot_be_edited(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        $year = now()->year;
+
+        $company = $this->actingAsApi($actor)->postJson('/api/contact', [
+            ...$this->requiredContactPayload('company'),
+            'name' => 'Acme',
+            'contacts' => [['name' => 'Ada', 'type' => 'person']],
+        ])->assertCreated();
+        $person = $this->actingAsApi($actor)
+            ->postJson('/api/contact', [...$this->requiredContactPayload('person'), 'slug' => 'CT-1999-999999'])
+            ->assertCreated();
+
+        $company->assertJsonPath('data.slug', sprintf('CT-%d-000001', $year));
+        $this->assertSame(sprintf('CT-%d-000002', $year), Contact::query()->where('name', 'Ada')->value('slug'));
+        $person->assertJsonPath('data.slug', sprintf('CT-%d-000003', $year));
+
+        $this->actingAsApi($actor)
+            ->putJson('/api/contact/'.$person->json('data.id'), [...$this->requiredContactPayload('person'), 'slug' => 'CT-1999-999999'])
+            ->assertOk()
+            ->assertJsonPath('data.slug', sprintf('CT-%d-000003', $year));
+        $this->actingAsApi($actor)
+            ->getJson('/api/contacts?filter[slug]='.$company->json('data.slug'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $company->json('data.id'));
     }
 
     public function test_it_rejects_duplicate_tax_id(): void
@@ -178,6 +209,7 @@ class ContactsCrudTest extends TestCase
         $contact = $this->createContactWithRelations($actor, $state);
         $phone = $contact->phones->first();
         $event = Event::query()->create([
+            'slug' => 'EV-2026-000001',
             'contact_id' => $contact->id,
             'name' => 'Kickoff',
             'event_type_id' => EventType::query()->where('code', 'meeting')->value('id'),

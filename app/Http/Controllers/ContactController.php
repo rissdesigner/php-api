@@ -31,8 +31,10 @@ class ContactController extends Controller
         return $this->list($request, true);
     }
 
-    public function show(Contact $contact): ContactDetailResource
+    public function show(Request $request, Contact $contact): ContactDetailResource
     {
+        abort_unless($contact->isVisibleTo($request->user()), 404);
+
         return new ContactDetailResource($this->loadDetail($contact));
     }
 
@@ -105,6 +107,7 @@ class ContactController extends Controller
     private function list(ContactIndexRequest $request, bool $clientsOnly): AnonymousResourceCollection
     {
         $query = Contact::query()
+            ->visibleTo($request->user())
             ->with([
                 'user:id,name,login',
                 'company:id,name',
@@ -121,7 +124,7 @@ class ContactController extends Controller
                 'contacts',
                 'events as pending_events_count' => fn ($events) => $events->whereHas(
                     'status',
-                    fn ($status) => $status->lifecycle(StatusLifecycle::Active)
+                    fn ($status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active)
                 ),
             ]);
 

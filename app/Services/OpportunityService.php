@@ -63,6 +63,7 @@ class OpportunityService
                 'closed_at' => $this->resolveClosedAt($status),
                 'created_by' => $actor->id,
             ]);
+            $sale->update(['user_id' => $opportunity->user_id]);
 
             if (array_key_exists('tags', $data)) {
                 $this->syncTags($opportunity, $data['tags'], $actor, TagType::Opportunity);
@@ -89,6 +90,7 @@ class OpportunityService
                 'expected_close_date' => $data['expected_close_date'] ?? null,
             ]);
             $opportunity->save();
+            $opportunity->sale()->update(['user_id' => $opportunity->user_id]);
 
             if (array_key_exists('tags', $data)) {
                 $this->syncTags($opportunity, $data['tags'], $actor, TagType::Opportunity);

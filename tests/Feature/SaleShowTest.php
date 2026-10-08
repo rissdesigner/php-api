@@ -6,6 +6,7 @@ use App\Models\Contact;
 use App\Models\Currency;
 use App\Models\PaymentMethod;
 use App\Models\Product;
+use App\Models\Sale;
 use App\Models\Status;
 use App\Models\Tax;
 use App\Models\User;
@@ -89,6 +90,7 @@ class SaleShowTest extends TestCase
 
         $viewer = User::factory()->create(['role' => 'user']);
         $this->grantPermission($viewer, 'GET_QUOTES');
+        Sale::query()->whereKey($saleId)->update(['user_id' => $viewer->id]);
 
         $this->actingAsApi($viewer)
             ->getJson('/api/sale/'.$saleId)

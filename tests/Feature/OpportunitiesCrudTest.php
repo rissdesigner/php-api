@@ -335,6 +335,35 @@ class OpportunitiesCrudTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors(['tags.0']);
     }
 
+    public function test_the_opportunity_seller_owns_the_sale(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        $seller = User::factory()->create();
+        $contact = Contact::factory()->create(['user_id' => $actor->id]);
+        $mxn = Currency::query()->where('slug', 'MXN')->firstOrFail();
+        $payload = [
+            'contact_id' => $contact->id,
+            'name' => 'Enterprise deal',
+            'currency_id' => $mxn->id,
+            'amount' => 15000,
+            'user_id' => $seller->id,
+            'status_id' => Status::query()->where('code', 'OPP_PROSPECTING')->value('id'),
+        ];
+
+        $create = $this->actingAsApi($actor)->postJson('/api/opportunity', $payload)->assertCreated();
+        $this->assertDatabaseHas('sales', ['id' => $create->json('data.sale_id'), 'user_id' => $seller->id]);
+
+        $this->actingAsApi($actor)
+            ->putJson('/api/opportunity/'.$create->json('data.id'), [
+                'name' => 'Enterprise deal',
+                'currency_id' => $mxn->id,
+                'amount' => 15000,
+                'user_id' => $actor->id,
+            ])
+            ->assertOk();
+        $this->assertDatabaseHas('sales', ['id' => $create->json('data.sale_id'), 'user_id' => $actor->id]);
+    }
+
     public function test_user_without_permission_is_forbidden(): void
     {
         $user = User::factory()->create(['role' => 'user']);

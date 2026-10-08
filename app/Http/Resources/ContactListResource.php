@@ -14,6 +14,7 @@ class ContactListResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'slug' => $this->slug,
             'ref' => 'CON-'.$this->id,
             'name' => $this->name,
             'type' => $this->type,

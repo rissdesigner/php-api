@@ -15,6 +15,7 @@ class EventDetailResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'slug' => $this->slug,
             'contact_id' => $this->contact_id,
             'contact' => $this->whenLoaded('contact', fn () => $this->contact === null ? null : [
                 'id' => $this->contact->id,

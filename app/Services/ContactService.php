@@ -23,6 +23,7 @@ class ContactService
     public function __construct(
         private OpportunityService $opportunities,
         private ContactLogService $logs,
+        private SequenceService $sequences,
     ) {}
 
     /**
@@ -31,7 +32,10 @@ class ContactService
     public function store(array $data, User $actor): Contact
     {
         return DB::transaction(function () use ($data, $actor): Contact {
-            $contact = Contact::query()->create($this->attributes($data, $actor, creating: true));
+            $contact = Contact::query()->create([
+                ...$this->attributes($data, $actor, creating: true),
+                'slug' => $this->sequences->generateFolio('contact'),
+            ]);
             $this->syncRelations($contact, $data, $actor);
 
             return $contact;
@@ -174,7 +178,7 @@ class ContactService
 
     private function hasActiveDocuments(Contact $contact): bool
     {
-        $active = fn (Builder $status) => $status->lifecycle(StatusLifecycle::Active);
+        $active = fn (Builder $status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active);
 
         return $contact->opportunities()->whereHas('status', $active)->exists()
             || $contact->quotes()->whereHas('status', $active)->exists()
@@ -209,6 +213,10 @@ class ContactService
 
         if ($creating || array_key_exists('user_id', $data)) {
             $attributes['user_id'] = $data['user_id'] ?? $actor->id;
+        }
+
+        if ($creating) {
+            $attributes['created_by'] = $actor->id;
         }
 
         if ($creating && ! array_key_exists('status_id', $data)) {
@@ -303,6 +311,7 @@ class ContactService
         }
 
         return Contact::query()->create([
+            'slug' => $this->sequences->generateFolio('contact'),
             'name' => $payload['name'],
             'type' => $payload['type'],
             'email' => $payload['email'] ?? null,
@@ -312,6 +321,7 @@ class ContactService
             'language' => $contact->language ?? Language::English,
             'contact_method' => $contact->contact_method,
             'user_id' => $contact->user_id,
+            'created_by' => $actor->id,
             'status_id' => Status::query()->where('code', 'CN_NEW')->value('id'),
             'contact_business_id' => $businessId,
             'updated_by' => $actor->id,

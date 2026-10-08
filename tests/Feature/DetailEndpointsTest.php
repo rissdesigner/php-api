@@ -52,6 +52,7 @@ class DetailEndpointsTest extends TestCase
         $company->addresses()->attach($address->id);
 
         $event = Event::query()->create([
+            'slug' => 'EV-2026-000001',
             'contact_id' => $company->id,
             'name' => 'Kickoff',
             'event_type_id' => EventType::query()->where('code', 'meeting')->value('id'),

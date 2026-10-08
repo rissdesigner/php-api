@@ -17,6 +17,7 @@ class SaleService
             return Sale::query()->create([
                 'slug' => $this->sequences->generateFolio('sale'),
                 'contact_id' => $contact->id,
+                'user_id' => $contact->user_id,
                 'created_by' => $actor->id,
             ]);
         });

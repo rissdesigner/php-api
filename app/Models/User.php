@@ -233,6 +233,11 @@ class User extends Authenticatable
         return $this->belongsToMany(Permission::class);
     }
 
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
     public function hasPermission(string $slug): bool
     {
         if ($this->permissions()->where('permissions.slug', $slug)->exists()) {

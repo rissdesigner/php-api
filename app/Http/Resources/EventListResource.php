@@ -14,6 +14,7 @@ class EventListResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'slug' => $this->slug,
             'contact_id' => $this->contact_id,
             'contact_name' => $this->whenLoaded('contact', fn () => $this->contact?->name),
             'name' => $this->name,

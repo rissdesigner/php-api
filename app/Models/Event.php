@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
+use App\Concerns\VisibleToOwner;
 use App\Enums\EventDirection;
 use App\Enums\EventOutcome;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,9 +14,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Event extends Model
 {
-    use AppliesListFilters, SoftDeletes;
+    use AppliesListFilters, SoftDeletes, VisibleToOwner;
 
     protected $fillable = [
+        'slug',
         'contact_id',
         'name',
         'event_type_id',
@@ -33,6 +35,7 @@ class Event extends Model
         'sale_id',
         'opportunity_id',
         'user_id',
+        'created_by',
         'updated_by',
         'deleted_reason',
     ];
@@ -80,6 +83,11 @@ class Event extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
@@ -98,7 +106,7 @@ class Event extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'name', 'location' => $query->whereLike(
+                'name', 'slug', 'location' => $query->whereLike(
                     'events.'.$column,
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
@@ -132,7 +140,7 @@ class Event extends Model
     {
         $direction = $direction === 'desc' ? 'desc' : 'asc';
         $sortable = [
-            'id', 'contact_id', 'name', 'event_type_id', 'status_id', 'direction', 'outcome', 'user_id', 'location', 'start_at',
+            'id', 'slug', 'contact_id', 'name', 'event_type_id', 'status_id', 'direction', 'outcome', 'user_id', 'location', 'start_at',
             'duration_seconds', 'end_at', 'completed_at', 'created_at',
         ];
 

@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Http\Resources\SaleResource;
 use App\Models\Sale;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
 
 class SaleController extends Controller
 {
-    public function show(Sale $sale): SaleResource
+    public function show(Request $request, Sale $sale): SaleResource
     {
+        abort_unless($sale->isVisibleTo($request->user()), 404);
+
         $sale->load([
             'contact:id,name',
             'opportunity.contact:id,name',

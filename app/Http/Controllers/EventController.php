@@ -12,6 +12,7 @@ use App\Http\Resources\EventListResource;
 use App\Models\Event;
 use App\Services\EventService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class EventController extends Controller
@@ -22,6 +23,7 @@ class EventController extends Controller
     {
         return EventListResource::collection(
             Event::query()
+                ->visibleTo($request->user())
                 ->with(['contact:id,name', 'user:id,name,login', 'eventType', 'status'])
                 ->applyFilters($request->filters())
                 ->applySort($request->sortColumn(), $request->sortDirection())
@@ -29,8 +31,10 @@ class EventController extends Controller
         );
     }
 
-    public function show(Event $event): EventDetailResource
+    public function show(Request $request, Event $event): EventDetailResource
     {
+        abort_unless($event->isVisibleTo($request->user()), 404);
+
         return new EventDetailResource($event->load($this->relations()));
     }
 

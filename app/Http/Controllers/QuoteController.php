@@ -22,6 +22,7 @@ class QuoteController extends Controller
     {
         return QuoteListResource::collection(
             Quote::query()
+                ->visibleTo($request->user())
                 ->with([
                     'sale:id,slug',
                     'contact:id,name',
@@ -36,8 +37,10 @@ class QuoteController extends Controller
         );
     }
 
-    public function show(Quote $quote): QuoteDetailResource
+    public function show(Request $request, Quote $quote): QuoteDetailResource
     {
+        abort_unless($quote->isVisibleTo($request->user()), 404);
+
         return new QuoteDetailResource($this->loadDetail($quote));
     }
 

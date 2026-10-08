@@ -16,7 +16,10 @@ use Illuminate\Validation\ValidationException;
 
 class EventService
 {
-    public function __construct(private EventTimerService $timers) {}
+    public function __construct(
+        private EventTimerService $timers,
+        private SequenceService $sequences,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -24,7 +27,11 @@ class EventService
     public function create(array $data, User $actor): Event
     {
         return DB::transaction(function () use ($data, $actor): Event {
-            $event = Event::query()->create($this->attributes($data, $actor));
+            $event = Event::query()->create([
+                ...$this->attributes($data, $actor),
+                'slug' => $this->sequences->generateFolio('event'),
+                'created_by' => $actor->id,
+            ]);
             $this->closeTimersIfCompleted($event);
 
             return $event;

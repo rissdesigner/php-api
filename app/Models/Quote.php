@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
+use App\Concerns\VisibleThroughSale;
 use App\Enums\DiscountType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Quote extends Model
 {
-    use AppliesListFilters, SoftDeletes;
+    use AppliesListFilters, SoftDeletes, VisibleThroughSale;
 
     protected $fillable = [
         'slug',

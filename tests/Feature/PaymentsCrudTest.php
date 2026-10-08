@@ -142,6 +142,31 @@ class PaymentsCrudTest extends TestCase
         $this->assertSame('INV_ISSUED', $invoice->fresh()->status->code);
     }
 
+    public function test_paid_at_follows_the_payments_that_cover_the_invoice(): void
+    {
+        $invoice = $this->createInvoice();
+        $this->storePayment(['invoice_id' => $invoice->id, 'amount' => 500, 'payment_date' => '2026-03-10']);
+        $this->assertNull($invoice->fresh()->paid_at);
+
+        $paymentId = $this->storePayment(['invoice_id' => $invoice->id, 'amount' => 660, 'payment_date' => '2026-03-15'])
+            ->json('data.id');
+        $this->assertSame('2026-03-15', $invoice->fresh()->paid_at->toDateString());
+
+        $this->api()->deleteJson("/api/payment/{$paymentId}", ['reason' => 'Bounced'])->assertOk();
+        $this->assertNull($invoice->fresh()->paid_at);
+    }
+
+    public function test_invoice_marked_as_paid_by_hand_gets_paid_at(): void
+    {
+        $invoice = $this->createInvoice();
+
+        $this->updateInvoice($invoice, 'INV_PAID')->assertOk();
+        $this->assertTrue($invoice->fresh()->paid_at->isToday());
+
+        $this->updateInvoice($invoice, 'INV_ISSUED')->assertOk();
+        $this->assertNull($invoice->fresh()->paid_at);
+    }
+
     public function test_cancelling_a_payment_recalculates_the_invoice_status(): void
     {
         $invoice = $this->createInvoice();
