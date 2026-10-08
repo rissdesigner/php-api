@@ -623,6 +623,8 @@ class PermissionCatalogSeeder extends Seeder
                     [
                         $this->route('GET', 'events'),
                         $this->route('GET', 'event/{event}'),
+                        $this->route('GET', 'event/{event}/time-logs'),
+                        $this->route('GET', 'event-timer/active'),
                         $this->route('GET', 'event-types'),
                         $this->route('GET', 'statuses/{statusType}'),
                     ]
@@ -650,6 +652,9 @@ class PermissionCatalogSeeder extends Seeder
                     [
                         $this->route('PUT', 'event/{event}'),
                         $this->route('POST', 'event/{event}/status'),
+                        $this->route('POST', 'event/{event}/timer/start'),
+                        $this->route('POST', 'event/{event}/timer/pause'),
+                        $this->route('POST', 'event/{event}/timer/sync'),
                         $this->route('GET', 'event-types'),
                         $this->route('GET', 'statuses/{statusType}'),
                     ]

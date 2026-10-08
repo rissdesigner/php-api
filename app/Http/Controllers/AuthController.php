@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\LoginRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\EventTimerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -53,16 +54,18 @@ class AuthController extends Controller
         ]);
     }
 
-    public function logout(Request $request): JsonResponse
+    public function logout(Request $request, EventTimerService $timers): JsonResponse
     {
+        $timers->pauseAllFor($request->user());
         $request->user()->currentAccessToken()->delete();
         Auth::guard('sanctum')->forgetUser();
 
         return response()->json(['message' => __('Logged out.')]);
     }
 
-    public function logoutAll(Request $request): JsonResponse
+    public function logoutAll(Request $request, EventTimerService $timers): JsonResponse
     {
+        $timers->pauseAllFor($request->user());
         $request->user()->tokens()->delete();
         Auth::guard('sanctum')->forgetUser();
 

@@ -50,5 +50,7 @@
     "A cancelled invoice does not accept payments.": "Una factura cancelada no acepta pagos.",
     "The amount exceeds the invoice balance (:balance :currency).": "El monto excede el saldo de la factura (:balance :currency).",
     "The status of a fully paid invoice cannot be changed.": "El estatus de una factura totalmente pagada no se puede cambiar.",
-    "The status of a registered client cannot be changed.": "El estatus de un cliente registrado no se puede cambiar."
+    "The status of a registered client cannot be changed.": "El estatus de un cliente registrado no se puede cambiar.",
+    "The timer cannot be started on a completed event.": "El contador no se puede iniciar en un evento completado.",
+    "Another event has a running timer.": "Otro evento tiene el contador en curso."
 }

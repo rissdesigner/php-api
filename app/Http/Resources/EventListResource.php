@@ -24,7 +24,7 @@ class EventListResource extends JsonResource
             'direction' => $this->direction,
             'outcome' => $this->outcome,
             'start_at' => $this->start_at,
-            'duration_minutes' => $this->duration_minutes,
+            'duration_seconds' => $this->duration_seconds,
             'end_at' => $this->end_at,
             'completed_at' => $this->completed_at,
             'sale_id' => $this->sale_id,

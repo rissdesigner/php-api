@@ -48,8 +48,14 @@ class ContactService
                 $this->assertStatusCanChange($contact, (int) $data['status_id']);
             }
 
+            $previous = $contact->status;
             $contact->fill($this->attributes($data, $actor, creating: false));
             $contact->save();
+
+            if ($contact->wasChanged('status_id')) {
+                $this->logStatusChange($contact, $previous, $contact->load('status')->status, $actor);
+            }
+
             $this->syncRelations($contact, $data, $actor);
 
             return $contact;
@@ -127,13 +133,18 @@ class ContactService
                 'updated_by' => $actor->id,
             ]);
 
-            $oldName = $previous?->localizedName($actor->language) ?? '-';
-            $newName = $next->localizedName($actor->language);
-
-            $this->logs->record($contact, "{$oldName} => {$newName}", $actor);
+            $this->logStatusChange($contact, $previous, $next, $actor);
 
             return $contact->fresh();
         });
+    }
+
+    private function logStatusChange(Contact $contact, ?Status $previous, Status $next, User $actor): void
+    {
+        $oldName = $previous?->localizedName($actor->language) ?? '-';
+        $newName = $next->localizedName($actor->language);
+
+        $this->logs->record($contact, "{$oldName} => {$newName}", $actor);
     }
 
     public function markAsClient(Contact $contact, User $actor): void

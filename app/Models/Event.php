@@ -8,6 +8,7 @@ use App\Enums\EventOutcome;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Event extends Model
@@ -23,7 +24,7 @@ class Event extends Model
         'outcome',
         'description',
         'start_at',
-        'duration_minutes',
+        'duration_seconds',
         'end_at',
         'completed_at',
         'minutes',
@@ -42,7 +43,7 @@ class Event extends Model
             'start_at' => 'datetime',
             'end_at' => 'datetime',
             'completed_at' => 'datetime',
-            'duration_minutes' => 'integer',
+            'duration_seconds' => 'integer',
             'minutes' => 'integer',
             'direction' => EventDirection::class,
             'outcome' => EventOutcome::class,
@@ -82,6 +83,11 @@ class Event extends Model
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
+    }
+
+    public function timeLogs(): HasMany
+    {
+        return $this->hasMany(EventTimeLog::class);
     }
 
     /**
@@ -127,7 +133,7 @@ class Event extends Model
         $direction = $direction === 'desc' ? 'desc' : 'asc';
         $sortable = [
             'id', 'contact_id', 'name', 'event_type_id', 'status_id', 'direction', 'outcome', 'user_id', 'location', 'start_at',
-            'duration_minutes', 'end_at', 'completed_at', 'created_at',
+            'duration_seconds', 'end_at', 'completed_at', 'created_at',
         ];
 
         if (! in_array($column, $sortable, true)) {

@@ -24,7 +24,7 @@ class EventResource extends JsonResource
             'outcome' => $this->outcome,
             'description' => $this->description,
             'start_at' => $this->start_at,
-            'duration_minutes' => $this->duration_minutes,
+            'duration_seconds' => $this->duration_seconds,
             'end_at' => $this->end_at,
             'completed_at' => $this->completed_at,
             'minutes' => $this->minutes,

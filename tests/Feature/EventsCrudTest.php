@@ -73,7 +73,6 @@ class EventsCrudTest extends TestCase
         $response = $this->storeEvent([
             'direction' => 'outbound',
             'end_at' => '2026-10-05 10:45:00',
-            'duration_minutes' => 50,
         ])->assertCreated();
 
         $response->assertJsonPath('data.contact_id', $this->first->id)
@@ -82,7 +81,8 @@ class EventsCrudTest extends TestCase
             ->assertJsonPath('data.event_type.code', 'meeting')
             ->assertJsonPath('data.status.code', 'EV_PENDING')
             ->assertJsonPath('data.direction', 'outbound')
-            ->assertJsonPath('data.duration_minutes', 50)
+            ->assertJsonPath('data.duration_seconds', null)
+            ->assertJsonPath('data.timer.running', false)
             ->assertJsonPath('data.minutes', 45)
             ->assertJsonPath('data.completed_at', null)
             ->assertJsonPath('data.user_id', $this->actor->id)
@@ -138,28 +138,24 @@ class EventsCrudTest extends TestCase
         $this->assertEquals($completedAt, Event::query()->findOrFail($id)->completed_at);
     }
 
-    public function test_update_status_records_completion_and_duration(): void
+    public function test_update_status_records_completion(): void
     {
         $id = $this->storeEvent()->json('data.id');
 
         $this->api()->postJson("/api/event/{$id}/status", [
             'status_id' => $this->statusId('EV_COMPLETED'),
             'completed_at' => '2026-10-07T06:38:59.508Z',
-            'duration_minutes' => 7062,
         ])->assertOk()
             ->assertJsonPath('data.status.code', 'EV_COMPLETED')
             ->assertJsonPath('data.contact_id', $this->first->id);
 
-        $event = Event::query()->findOrFail($id);
-        $this->assertSame(7062, $event->duration_minutes);
-        $this->assertNotNull($event->completed_at);
+        $this->assertNotNull(Event::query()->findOrFail($id)->completed_at);
 
         $this->api()->postJson("/api/event/{$id}/status", ['status_id' => $this->statusId('EV_PENDING')])
             ->assertOk()
             ->assertJsonPath('data.status.code', 'EV_PENDING');
 
         $this->assertNull(Event::query()->findOrFail($id)->completed_at);
-        $this->assertSame(7062, Event::query()->findOrFail($id)->duration_minutes);
     }
 
     public function test_update_status_rejects_statuses_of_other_types(): void
@@ -200,7 +196,6 @@ class EventsCrudTest extends TestCase
             'event_type_id' => 999999,
             'direction' => 'sideways',
             'outcome' => 'maybe',
-            'duration_minutes' => 0,
             'end_at' => '2026-10-05 09:00:00',
             'contact_id' => 999999,
         ])->assertUnprocessable()->assertJsonValidationErrors([
@@ -208,7 +203,6 @@ class EventsCrudTest extends TestCase
             'event_type_id',
             'direction',
             'outcome',
-            'duration_minutes',
             'end_at',
         ]);
 

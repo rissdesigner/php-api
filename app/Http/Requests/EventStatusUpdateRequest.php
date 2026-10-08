@@ -21,7 +21,6 @@ class EventStatusUpdateRequest extends FormRequest
         return [
             'status_id' => ['required', 'integer', Rule::exists(Status::class, 'id')],
             'completed_at' => ['sometimes', 'nullable', 'date'],
-            'duration_minutes' => ['sometimes', 'nullable', 'integer', 'min:0'],
         ];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\EventTimerService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -28,7 +29,11 @@ class EventDetailResource extends JsonResource
             'outcome' => $this->outcome,
             'description' => $this->description,
             'start_at' => $this->start_at,
-            'duration_minutes' => $this->duration_minutes,
+            'duration_seconds' => $this->duration_seconds,
+            'timer' => [
+                'running' => $this->timers()->isRunningFor($this->resource, $request->user()),
+                'elapsed_seconds' => $this->timers()->elapsedFor($this->resource, $request->user()),
+            ],
             'end_at' => $this->end_at,
             'completed_at' => $this->completed_at,
             'minutes' => $this->minutes,
@@ -49,6 +54,11 @@ class EventDetailResource extends JsonResource
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];
+    }
+
+    private function timers(): EventTimerService
+    {
+        return app(EventTimerService::class);
     }
 
     /**

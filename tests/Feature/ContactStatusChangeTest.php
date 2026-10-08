@@ -48,6 +48,31 @@ class ContactStatusChangeTest extends TestCase
         ]);
     }
 
+    public function test_updating_contact_status_writes_a_log(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin', 'language' => Language::English]);
+        $contact = Contact::factory()->create([
+            'user_id' => $actor->id,
+            'status_id' => Status::query()->where('code', 'CN_NEW')->value('id'),
+        ]);
+        $client = Status::query()->where('code', 'CN_CLIENT')->firstOrFail();
+        $token = $actor->createToken('api')->plainTextToken;
+
+        $this->withToken($token)
+            ->putJson("/api/contact/{$contact->id}", ['status_id' => $client->id])
+            ->assertOk()
+            ->assertJsonPath('data.status.code', 'CN_CLIENT');
+
+        $this->withToken($token)
+            ->putJson("/api/contact/{$contact->id}", ['status_id' => $client->id, 'name' => 'Renamed'])
+            ->assertOk();
+
+        $this->assertSame(
+            ['New => Client'],
+            ContactLog::query()->where('contact_id', $contact->id)->pluck('name')->all()
+        );
+    }
+
     public function test_status_change_uses_spanish_names_for_spanish_users(): void
     {
         $actor = User::factory()->create(['role' => 'admin', 'language' => Language::Spanish]);

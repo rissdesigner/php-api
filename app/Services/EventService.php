@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\EventTimeLogEndReason;
 use App\Enums\StatusLifecycle;
 use App\Enums\StatusType;
 use App\Models\Event;
@@ -15,12 +16,19 @@ use Illuminate\Validation\ValidationException;
 
 class EventService
 {
+    public function __construct(private EventTimerService $timers) {}
+
     /**
      * @param  array<string, mixed>  $data
      */
     public function create(array $data, User $actor): Event
     {
-        return Event::query()->create($this->attributes($data, $actor));
+        return DB::transaction(function () use ($data, $actor): Event {
+            $event = Event::query()->create($this->attributes($data, $actor));
+            $this->closeTimersIfCompleted($event);
+
+            return $event;
+        });
     }
 
     /**
@@ -28,31 +36,37 @@ class EventService
      */
     public function update(Event $event, array $data, User $actor): Event
     {
-        $event->update($this->attributes($data, $actor, $event));
+        return DB::transaction(function () use ($event, $data, $actor): Event {
+            $event->update($this->attributes($data, $actor, $event));
+            $this->closeTimersIfCompleted($event);
 
-        return $event;
+            return $event;
+        });
     }
 
     /**
-     * @param  array{status_id: int, completed_at?: string|null, duration_minutes?: int|null}  $data
+     * @param  array{status_id: int, completed_at?: string|null}  $data
      */
     public function updateStatus(Event $event, array $data, User $actor): Event
     {
         $status = $this->resolveStatus((int) $data['status_id']);
 
-        $event->update([
-            'status_id' => $status->id,
-            'completed_at' => $this->completedAt($data, $status, $event),
-            'duration_minutes' => $data['duration_minutes'] ?? $event->duration_minutes,
-            'updated_by' => $actor->id,
-        ]);
+        return DB::transaction(function () use ($event, $data, $actor, $status): Event {
+            $event->update([
+                'status_id' => $status->id,
+                'completed_at' => $this->completedAt($data, $status, $event),
+                'updated_by' => $actor->id,
+            ]);
+            $this->closeTimersIfCompleted($event);
 
-        return $event;
+            return $event;
+        });
     }
 
     public function destroy(Event $event, User $actor, string $reason): void
     {
         DB::transaction(function () use ($event, $actor, $reason): void {
+            $this->timers->closeAll($event, EventTimeLogEndReason::Paused);
             $event->update(['deleted_reason' => $reason, 'updated_by' => $actor->id]);
             $event->delete();
         });
@@ -77,7 +91,6 @@ class EventService
             'outcome' => $data['outcome'] ?? null,
             'description' => $data['description'] ?? null,
             'start_at' => $startAt,
-            'duration_minutes' => $data['duration_minutes'] ?? null,
             'end_at' => $endAt,
             'minutes' => $endAt === null ? null : (int) $startAt->diffInMinutes($endAt),
             'completed_at' => $this->completedAt($data, $status, $current),
@@ -87,6 +100,13 @@ class EventService
             'user_id' => $data['user_id'] ?? $current?->user_id ?? $actor->id,
             'updated_by' => $actor->id,
         ];
+    }
+
+    private function closeTimersIfCompleted(Event $event): void
+    {
+        if ($event->load('status')->status?->status === StatusLifecycle::Completed) {
+            $this->timers->closeAll($event, EventTimeLogEndReason::Completed);
+        }
     }
 
     private function resolveStatus(int $statusId): Status

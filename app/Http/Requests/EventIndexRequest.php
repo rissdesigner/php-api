@@ -28,7 +28,7 @@ class EventIndexRequest extends PaginatedIndexRequest
             'opportunity_id',
             'location',
             'start_at',
-            'duration_minutes',
+            'duration_seconds',
             'end_at',
             'completed_at',
             'created_at',

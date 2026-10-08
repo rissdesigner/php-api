@@ -28,7 +28,6 @@ trait EventPayloadRules
             'outcome' => ['sometimes', 'nullable', Rule::enum(EventOutcome::class)],
             'description' => ['sometimes', 'nullable', 'string'],
             'start_at' => ['required', 'date'],
-            'duration_minutes' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:1440'],
             'end_at' => ['sometimes', 'nullable', 'date', 'after_or_equal:start_at'],
             'completed_at' => ['sometimes', 'nullable', 'date'],
             'notes' => ['sometimes', 'nullable', 'string'],
