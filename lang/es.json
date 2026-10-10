@@ -28,6 +28,7 @@
     "The selected status is invalid for a payment.": "El estatus seleccionado no es válido para un pago.",
     "The selected status is invalid for an event.": "El estatus seleccionado no es válido para un evento.",
     "The opportunity does not belong to the selected sale.": "La oportunidad no pertenece a la venta seleccionada.",
+    "The user already has an event scheduled in the selected period.": "El usuario ya tiene un evento registrado en el periodo seleccionado.",
     "The lost reason is required when the opportunity is lost.": "El motivo de pérdida es obligatorio cuando la oportunidad se pierde.",
     "The lost reason is only allowed when the opportunity is lost.": "El motivo de pérdida solo se permite cuando la oportunidad se pierde.",
     "The unit price must be at least the catalog price.": "El precio unitario debe ser al menos el precio de catálogo.",
@@ -74,5 +75,6 @@
     "A goal already applied in a closing only accepts a new end month. Create a new goal to change its terms.": "Una meta ya aplicada en un cierre solo admite un nuevo mes de fin. Crea una nueva meta para cambiar sus condiciones.",
     "A goal already applied in a closing cannot be deleted.": "Una meta ya aplicada en un cierre no se puede eliminar.",
     "The end month cannot be before the start month of the goal.": "El mes de fin no puede ser anterior al mes de inicio de la meta.",
-    "The end month cannot be before the last period closed with this goal.": "El mes de fin no puede ser anterior al último periodo cerrado con esta meta."
+    "The end month cannot be before the last period closed with this goal.": "El mes de fin no puede ser anterior al último periodo cerrado con esta meta.",
+    "Owner changed from :previous to :next": "El propietario cambió de :previous a :next"
 }

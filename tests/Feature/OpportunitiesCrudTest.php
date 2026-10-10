@@ -57,7 +57,8 @@ class OpportunitiesCrudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.sale_id', $create->json('data.sale_id'))
             ->assertJsonPath('data.0.sale_slug', $create->json('data.sale_slug'))
-            ->assertJsonPath('data.0.sale.id', $create->json('data.sale.id'));
+            ->assertJsonPath('data.0.sale.id', $create->json('data.sale.id'))
+            ->assertJsonPath('data.0.sale.user', $actor->only(['id', 'name', 'login']));
 
         $this->actingAsApi($actor)
             ->getJson("/api/opportunity/{$opportunityId}")
@@ -337,7 +338,7 @@ class OpportunitiesCrudTest extends TestCase
 
     public function test_the_opportunity_seller_owns_the_sale(): void
     {
-        $actor = User::factory()->create(['role' => 'admin']);
+        $actor = User::factory()->create(['role' => 'admin', 'language' => Language::English]);
         $seller = User::factory()->create();
         $contact = Contact::factory()->create(['user_id' => $actor->id]);
         $mxn = Currency::query()->where('slug', 'MXN')->firstOrFail();
@@ -352,6 +353,7 @@ class OpportunitiesCrudTest extends TestCase
 
         $create = $this->actingAsApi($actor)->postJson('/api/opportunity', $payload)->assertCreated();
         $this->assertDatabaseHas('sales', ['id' => $create->json('data.sale_id'), 'user_id' => $seller->id]);
+        $this->assertSame(0, SaleLog::query()->where('sale_id', $create->json('data.sale_id'))->count());
 
         $this->actingAsApi($actor)
             ->putJson('/api/opportunity/'.$create->json('data.id'), [
@@ -362,6 +364,43 @@ class OpportunitiesCrudTest extends TestCase
             ])
             ->assertOk();
         $this->assertDatabaseHas('sales', ['id' => $create->json('data.sale_id'), 'user_id' => $actor->id]);
+        $this->assertDatabaseHas('sale_logs', [
+            'sale_id' => $create->json('data.sale_id'),
+            'name' => "Owner changed from {$seller->name} to {$actor->name}",
+            'created_by' => $actor->id,
+        ]);
+    }
+
+    public function test_owner_change_log_uses_spanish_for_spanish_users_and_skips_unchanged_owner(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin', 'language' => Language::Spanish]);
+        $seller = User::factory()->create();
+        $contact = Contact::factory()->create(['user_id' => $actor->id]);
+        $mxn = Currency::query()->where('slug', 'MXN')->firstOrFail();
+        $payload = [
+            'name' => 'Enterprise deal',
+            'currency_id' => $mxn->id,
+            'amount' => 15000,
+            'user_id' => $actor->id,
+        ];
+        $create = $this->actingAsApi($actor)->postJson('/api/opportunity', [
+            ...$payload,
+            'contact_id' => $contact->id,
+            'status_id' => Status::query()->where('code', 'OPP_PROSPECTING')->value('id'),
+        ])->assertCreated();
+        $saleId = $create->json('data.sale_id');
+
+        $this->actingAsApi($actor)->putJson('/api/opportunity/'.$create->json('data.id'), $payload)->assertOk();
+        $this->assertSame(0, SaleLog::query()->where('sale_id', $saleId)->count());
+
+        $this->actingAsApi($actor)
+            ->putJson('/api/opportunity/'.$create->json('data.id'), [...$payload, 'user_id' => $seller->id])
+            ->assertOk();
+        $this->assertDatabaseHas('sale_logs', [
+            'sale_id' => $saleId,
+            'name' => "El propietario cambió de {$actor->name} a {$seller->name}",
+        ]);
+        $this->assertSame(1, SaleLog::query()->where('sale_id', $saleId)->count());
     }
 
     public function test_user_without_permission_is_forbidden(): void

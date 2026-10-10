@@ -42,6 +42,7 @@ class EventDetailResource extends JsonResource
             'location' => $this->location,
             'sale_id' => $this->sale_id,
             'sale_slug' => $this->whenLoaded('sale', fn () => $this->sale?->slug),
+            'sale' => new SaleRelatedResource($this->whenLoaded('sale')),
             'opportunity_id' => $this->opportunity_id,
             'opportunity' => $this->whenLoaded('opportunity', fn () => $this->opportunity === null ? null : [
                 'id' => $this->opportunity->id,

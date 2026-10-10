@@ -107,7 +107,7 @@ class EventTimerTest extends TestCase
     public function test_starting_another_event_requires_confirmation(): void
     {
         $first = $this->createEvent('First');
-        $second = $this->createEvent('Second');
+        $second = $this->createEvent('Second', '2026-10-05 11:00:00');
         $this->api()->postJson("/api/event/{$first}/timer/start");
         $this->travel(45)->seconds();
 
@@ -186,14 +186,14 @@ class EventTimerTest extends TestCase
             ->assertJsonValidationErrors(['event']);
     }
 
-    private function createEvent(string $name = 'Call'): int
+    private function createEvent(string $name = 'Call', string $startAt = '2026-10-05 10:00:00'): int
     {
         return $this->api()->postJson('/api/event', [
             'contact_id' => $this->contact->id,
             'name' => $name,
             'event_type_id' => EventType::query()->where('code', 'call')->value('id'),
             'status_id' => $this->statusId('EV_PENDING'),
-            'start_at' => '2026-10-05 10:00:00',
+            'start_at' => $startAt,
         ])->assertCreated()->json('data.id');
     }
 

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\SalesMetric;
+use App\Http\Requests\SalesGoalComplianceRequest;
 use App\Http\Requests\SalesGoalIndexRequest;
 use App\Http\Requests\SalesGoalStoreRequest;
 use App\Http\Requests\SalesGoalSummaryRequest;
 use App\Http\Requests\SalesGoalUpdateRequest;
+use App\Http\Resources\SalesGoalComplianceResource;
 use App\Http\Resources\SalesGoalResource;
 use App\Http\Resources\SalesGoalSummaryResource;
 use App\Http\Resources\SalesMetricResource;
@@ -61,6 +63,15 @@ class SalesGoalController extends Controller
     public function summary(SalesGoalSummaryRequest $request): SalesGoalSummaryResource
     {
         return new SalesGoalSummaryResource($this->goals->summary($request->period(), $request->userId()));
+    }
+
+    public function compliance(SalesGoalComplianceRequest $request): SalesGoalComplianceResource
+    {
+        $compliance = $this->goals->compliance($request->integer('user_id'), $request->period());
+
+        abort_if($compliance === null, 404, __('There is no goal for this user and period.'));
+
+        return new SalesGoalComplianceResource($compliance);
     }
 
     public function metrics(): AnonymousResourceCollection

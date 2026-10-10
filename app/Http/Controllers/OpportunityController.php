@@ -24,7 +24,14 @@ class OpportunityController extends Controller
         return OpportunityListResource::collection(
             Opportunity::query()
                 ->visibleTo($request->user())
-                ->with(['sale:id,slug', 'contact:id,name', 'user:id,name,login', 'status', 'currency'])
+                ->with([
+                    'sale:id,slug,user_id',
+                    'sale.user:id,name,login',
+                    'contact:id,name',
+                    'user:id,name,login',
+                    'status',
+                    'currency',
+                ])
                 ->applyFilters($request->filters())
                 ->applySort($request->sortColumn(), $request->sortDirection())
                 ->paginate($request->perPage(), ['*'], 'page', $request->page())
@@ -77,7 +84,8 @@ class OpportunityController extends Controller
     private function loadDetail(Opportunity $opportunity): Opportunity
     {
         $opportunity->load([
-            'sale:id,slug',
+            'sale:id,slug,user_id',
+            'sale.user:id,name,login',
             'contact',
             'user:id,name,login',
             'status',

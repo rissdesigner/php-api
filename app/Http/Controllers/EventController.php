@@ -24,7 +24,14 @@ class EventController extends Controller
         return EventListResource::collection(
             Event::query()
                 ->visibleTo($request->user())
-                ->with(['contact:id,name', 'user:id,name,login', 'eventType', 'status'])
+                ->with([
+                    'contact:id,name',
+                    'user:id,name,login',
+                    'sale:id,slug,user_id',
+                    'sale.user:id,name,login',
+                    'eventType',
+                    'status',
+                ])
                 ->applyFilters($request->filters())
                 ->applySort($request->sortColumn(), $request->sortDirection())
                 ->paginate($request->perPage(), ['*'], 'page', $request->page())
@@ -76,7 +83,8 @@ class EventController extends Controller
         return [
             'eventType',
             'status',
-            'sale:id,slug',
+            'sale:id,slug,user_id',
+            'sale.user:id,name,login',
             'opportunity:id,slug,name',
             'user:id,name,login',
             'updatedBy:id,name,login',

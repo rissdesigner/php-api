@@ -26,9 +26,12 @@ class EventService
      */
     public function create(array $data, User $actor): Event
     {
-        return DB::transaction(function () use ($data, $actor): Event {
+        $attributes = $this->attributes($data, $actor);
+        $this->ensureUserIsAvailable($attributes);
+
+        return DB::transaction(function () use ($attributes, $actor): Event {
             $event = Event::query()->create([
-                ...$this->attributes($data, $actor),
+                ...$attributes,
                 'slug' => $this->sequences->generateFolio('event'),
                 'created_by' => $actor->id,
             ]);
@@ -43,8 +46,11 @@ class EventService
      */
     public function update(Event $event, array $data, User $actor): Event
     {
-        return DB::transaction(function () use ($event, $data, $actor): Event {
-            $event->update($this->attributes($data, $actor, $event));
+        $attributes = $this->attributes($data, $actor, $event);
+        $this->ensureUserIsAvailable($attributes, $event);
+
+        return DB::transaction(function () use ($event, $attributes): Event {
+            $event->update($attributes);
             $this->closeTimersIfCompleted($event);
 
             return $event;
@@ -107,6 +113,31 @@ class EventService
             'user_id' => $data['user_id'] ?? $current?->user_id ?? $actor->id,
             'updated_by' => $actor->id,
         ];
+    }
+
+    /**
+     * Cancelled events free their slot, so they do not block a new one.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function ensureUserIsAvailable(array $attributes, ?Event $current = null): void
+    {
+        if (Status::query()->find($attributes['status_id'])?->status === StatusLifecycle::Cancel) {
+            return;
+        }
+
+        $overlaps = Event::query()
+            ->where('user_id', $attributes['user_id'])
+            ->when($current, fn ($query) => $query->whereKeyNot($current->id))
+            ->whereDoesntHave('status', fn ($status) => $status->where('status', StatusLifecycle::Cancel))
+            ->overlapping($attributes['start_at'], $attributes['end_at'])
+            ->exists();
+
+        if ($overlaps) {
+            throw ValidationException::withMessages([
+                'start_at' => __('The user already has an event scheduled in the selected period.'),
+            ]);
+        }
     }
 
     private function closeTimersIfCompleted(Event $event): void

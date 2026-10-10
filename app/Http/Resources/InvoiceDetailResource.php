@@ -39,6 +39,9 @@ class InvoiceDetailResource extends JsonResource
             'sale' => $this->whenLoaded('sale', fn () => $this->sale === null ? null : [
                 'id' => $this->sale->id,
                 'slug' => $this->sale->slug,
+                'user' => $this->sale->relationLoaded('user')
+                    ? $this->sale->user?->only(['id', 'name', 'login'])
+                    : null,
                 'opportunity' => $this->sale->relationLoaded('opportunity')
                     ? $this->sale->opportunity?->only(['id', 'slug'])
                     : null,

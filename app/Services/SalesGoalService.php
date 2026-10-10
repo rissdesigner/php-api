@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\SalesMetric;
 use App\Models\SalesGoal;
 use App\Models\SalesGoalPayment;
 use App\Models\User;
@@ -112,15 +113,7 @@ class SalesGoalService
         $sellers = $goals->map(function (SalesGoal $goal) use ($closings, $live): array {
             $closing = $closings->get($goal->user_id);
 
-            return [
-                'user' => ['id' => $goal->user->id, 'name' => $goal->user->name, 'login' => $goal->user->login],
-                'sales_goal_id' => $goal->id,
-                'sales_goal_slug' => $goal->slug,
-                'sales_goal_payment_id' => $closing?->id,
-                'sales_goal_payment_slug' => $closing?->slug,
-                'state' => $closing === null ? 'open' : 'closed',
-                ...($closing?->result() ?? $live[$goal->id]),
-            ];
+            return $this->sellerResult($goal, $closing, $closing?->result() ?? $live[$goal->id]);
         });
 
         return [
@@ -128,6 +121,89 @@ class SalesGoalService
             'sellers' => $sellers->values()->all(),
             'totals' => $this->totals($sellers),
         ];
+    }
+
+    /**
+     * Result of one seller for the period with the records counted per metric. Null when the
+     * seller has no goal for the period.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function compliance(int $userId, Carbon $period): ?array
+    {
+        $goal = SalesGoal::query()
+            ->with(['metrics', 'user:id,name,login'])
+            ->where('user_id', $userId)
+            ->effectiveAt($period)
+            ->first();
+
+        if ($goal === null) {
+            return null;
+        }
+
+        $closing = SalesGoalPayment::query()->where('user_id', $userId)->whereDate('period', $period)->first();
+
+        if ($closing !== null) {
+            $result = $closing->result();
+            $records = $closing->items()
+                ->toBase()
+                ->selectRaw('metric, COUNT(*) AS records, SUM(amount) AS amount')
+                ->groupBy('metric')
+                ->get()
+                ->keyBy('metric')
+                ->map(fn (object $row): array => ['records' => (int) $row->records, 'amount' => $row->amount ?? 0]);
+        } else {
+            $items = $this->calculator->pendingItems($goal, $period);
+            $result = $this->calculator->evaluateItems($goal, $items);
+            $records = collect($items)->map(fn (Collection $rows): array => [
+                'records' => $rows->count(),
+                'amount' => $rows->reduce(fn (string $sum, object $row): string => bcadd($sum, $this->calculator->round($row->amount), 2), '0.00'),
+            ]);
+        }
+
+        return [
+            'period' => $period->format('Y-m'),
+            ...$this->sellerResult($goal, $closing, $result),
+            'detail' => $this->detail($records),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    private function sellerResult(SalesGoal $goal, ?SalesGoalPayment $closing, array $result): array
+    {
+        return [
+            'user' => ['id' => $goal->user->id, 'name' => $goal->user->name, 'login' => $goal->user->login],
+            'sales_goal_id' => $goal->id,
+            'sales_goal_slug' => $goal->slug,
+            'sales_goal_payment_id' => $closing?->id,
+            'sales_goal_payment_slug' => $closing?->slug,
+            'state' => $closing === null ? 'open' : 'closed',
+            ...$result,
+        ];
+    }
+
+    /**
+     * Every metric, even the ones the goal does not weigh, so the seller sees all their activity.
+     *
+     * @param  Collection<string, array{records: int, amount: mixed}>  $records
+     * @return list<array<string, mixed>>
+     */
+    private function detail(Collection $records): array
+    {
+        return array_map(function (SalesMetric $metric) use ($records): array {
+            $totals = $records->get($metric->value, ['records' => 0, 'amount' => 0]);
+
+            return [
+                'metric' => $metric->value,
+                'name' => $metric->label(),
+                'unit' => $metric->unit(),
+                'records' => $totals['records'],
+                'amount' => $metric->unit() === 'amount_mxn' ? $this->calculator->round($totals['amount']) : null,
+            ];
+        }, SalesMetric::cases());
     }
 
     /**

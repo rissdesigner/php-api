@@ -6,6 +6,7 @@ use App\Concerns\AppliesListFilters;
 use App\Concerns\VisibleToOwner;
 use App\Enums\EventDirection;
 use App\Enums\EventOutcome;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -96,6 +97,24 @@ class Event extends Model
     public function timeLogs(): HasMany
     {
         return $this->hasMany(EventTimeLog::class);
+    }
+
+    /**
+     * Events without end_at are treated as an instant. Touching edges (one ends when the other starts) do not overlap.
+     *
+     * @param  Builder<Event>  $query
+     */
+    public function scopeOverlapping(Builder $query, CarbonInterface $startAt, ?CarbonInterface $endAt): void
+    {
+        $query->where(fn (Builder $overlap) => $overlap
+            ->where('events.start_at', $startAt)
+            ->orWhere(fn (Builder $range) => $range
+                ->where('events.start_at', '<', $endAt ?? $startAt)
+                ->where(fn (Builder $end) => $end
+                    ->where('events.end_at', '>', $startAt)
+                    ->orWhere(fn (Builder $instant) => $instant
+                        ->whereNull('events.end_at')
+                        ->where('events.start_at', '>', $startAt)))));
     }
 
     /**

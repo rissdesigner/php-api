@@ -73,6 +73,20 @@ class SalesGoalCalculator
     }
 
     /**
+     * @param  array<string, Collection<int, object>>  $items  as returned by pendingItems()
+     * @return array<string, mixed>
+     */
+    public function evaluateItems(SalesGoal $goal, array $items): array
+    {
+        $counts = collect($items)
+            ->except(SalesMetric::PaidInvoices->value)
+            ->map(fn (Collection $records): string => (string) $records->count())
+            ->all();
+
+        return $this->evaluate($goal, $counts, $items[SalesMetric::PaidInvoices->value]);
+    }
+
+    /**
      * @param  array<string, string>  $counts  metric => pending records, for every metric but paid invoices
      * @param  Collection<int, object>  $invoices  pending paid invoices with amount and commission_base in MXN
      * @return array<string, mixed>

@@ -106,7 +106,7 @@ class EventsCrudTest extends TestCase
     {
         $year = now()->year;
         $first = $this->storeEvent()->assertCreated();
-        $second = $this->storeEvent(['slug' => 'EV-1999-999999'])->assertCreated();
+        $second = $this->storeEvent(['slug' => 'EV-1999-999999', 'start_at' => '2026-10-05 11:00:00'])->assertCreated();
 
         $first->assertJsonPath('data.slug', sprintf('EV-%d-000001', $year));
         $second->assertJsonPath('data.slug', sprintf('EV-%d-000002', $year));
@@ -202,11 +202,68 @@ class EventsCrudTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.opportunity_id', $first['id'])
             ->assertJsonPath('data.sale_id', $first['sale_id'])
-            ->assertJsonPath('data.opportunity.slug', $first['slug']);
+            ->assertJsonPath('data.opportunity.slug', $first['slug'])
+            ->assertJsonPath('data.sale.slug', $first['sale_slug'])
+            ->assertJsonPath('data.sale.user', $this->actor->only(['id', 'name', 'login']));
+
+        $this->api()->getJson('/api/events?filter[sale_id]='.$first['sale_id'])
+            ->assertOk()
+            ->assertJsonPath('data.0.sale.id', $first['sale_id'])
+            ->assertJsonPath('data.0.sale.user', $this->actor->only(['id', 'name', 'login']));
 
         $this->storeEvent(['opportunity_id' => $first['id'], 'sale_id' => $second['sale_id']])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['opportunity_id']);
+    }
+
+    public function test_user_cannot_have_overlapping_events(): void
+    {
+        $id = $this->storeEvent(['end_at' => '2026-10-05 11:00:00'])->assertCreated()->json('data.id');
+
+        foreach ([
+            ['start_at' => '2026-10-05 10:30:00'],
+            ['start_at' => '2026-10-05 10:00:00'],
+            ['start_at' => '2026-10-05 09:30:00', 'end_at' => '2026-10-05 10:15:00'],
+            ['start_at' => '2026-10-05 09:00:00', 'end_at' => '2026-10-05 12:00:00'],
+        ] as $overlap) {
+            $this->storeEvent($overlap)->assertUnprocessable()->assertJsonValidationErrors(['start_at']);
+        }
+
+        $this->actor->update(['language' => Language::Spanish]);
+        $this->storeEvent()->assertUnprocessable()->assertJsonValidationErrors([
+            'start_at' => 'El usuario ya tiene un evento registrado en el periodo seleccionado.',
+        ]);
+        $this->actor->update(['language' => Language::English]);
+
+        $this->storeEvent(['start_at' => '2026-10-05 11:00:00', 'end_at' => '2026-10-05 12:00:00'])->assertCreated();
+        $this->storeEvent(['start_at' => '2026-10-05 09:00:00', 'end_at' => '2026-10-05 10:00:00'])->assertCreated();
+
+        $other = User::factory()->create(['role' => 'admin']);
+        $this->storeEvent(['user_id' => $other->id])->assertCreated();
+
+        $this->api()->putJson("/api/event/{$id}", $this->payload([
+            'end_at' => '2026-10-05 11:00:00',
+            'notes' => 'Same slot',
+        ]))->assertOk();
+
+        $this->api()->putJson("/api/event/{$id}", $this->payload([
+            'start_at' => '2026-10-05 11:30:00',
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['start_at']);
+    }
+
+    public function test_cancelled_events_do_not_block_the_period(): void
+    {
+        $id = $this->storeEvent(['end_at' => '2026-10-05 11:00:00'])->assertCreated()->json('data.id');
+
+        $this->api()->postJson("/api/event/{$id}/status", ['status_id' => $this->statusId('EV_CANCELLED')])->assertOk();
+
+        $this->storeEvent(['end_at' => '2026-10-05 11:00:00'])->assertCreated();
+
+        $this->api()->putJson("/api/event/{$id}", $this->payload([
+            'status_id' => $this->statusId('EV_CANCELLED'),
+            'end_at' => '2026-10-05 11:00:00',
+            'notes' => 'Client cancelled',
+        ]))->assertOk();
     }
 
     public function test_payload_is_validated(): void

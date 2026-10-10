@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/sales-goal-metrics', [SalesGoalController::class, 'metrics']);
 Route::get('/sales-goals/summary', [SalesGoalController::class, 'summary']);
+Route::get('/sales-goals/compliance', [SalesGoalController::class, 'compliance']);
 Route::get('/sales-goals', [SalesGoalController::class, 'index']);
 Route::post('/sales-goal', [SalesGoalController::class, 'store']);
 Route::post('/sales-goal/close', [SalesGoalPaymentController::class, 'store']);

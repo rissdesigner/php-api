@@ -24,7 +24,8 @@ class QuoteController extends Controller
             Quote::query()
                 ->visibleTo($request->user())
                 ->with([
-                    'sale:id,slug',
+                    'sale:id,slug,user_id',
+                    'sale.user:id,name,login',
                     'contact:id,name',
                     'status',
                     'currency',
@@ -79,7 +80,8 @@ class QuoteController extends Controller
     private function loadDetail(Quote $quote): Quote
     {
         $quote->load([
-            'sale:id,slug',
+            'sale:id,slug,user_id',
+            'sale.user:id,name,login',
             'sale.opportunity.sale:id,slug',
             'sale.opportunity.contact:id,name',
             'sale.opportunity.user:id,name,login',

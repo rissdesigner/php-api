@@ -26,7 +26,8 @@ class InvoiceController extends Controller
             Invoice::query()
                 ->visibleTo($request->user())
                 ->with([
-                    'sale:id,slug',
+                    'sale:id,slug,user_id',
+                    'sale.user:id,name,login',
                     'contact:id,name',
                     'quote:id,slug',
                     'createdBy:id,name,login',
@@ -89,7 +90,8 @@ class InvoiceController extends Controller
     private function loadDetail(Invoice $invoice): Invoice
     {
         $invoice->load([
-            'sale:id,slug',
+            'sale:id,slug,user_id',
+            'sale.user:id,name,login',
             'sale.opportunity:id,sale_id,slug',
             'contact',
             'status',

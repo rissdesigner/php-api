@@ -15,6 +15,11 @@ class SaleRelatedResource extends JsonResource
         return [
             'id' => $this->id,
             'slug' => $this->slug,
+            'user' => $this->whenLoaded('user', fn () => $this->user === null ? null : [
+                'id' => $this->user->id,
+                'name' => $this->user->name,
+                'login' => $this->user->login,
+            ]),
         ];
     }
 }

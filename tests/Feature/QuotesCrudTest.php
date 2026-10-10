@@ -54,7 +54,8 @@ class QuotesCrudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.sale_id', $create->json('data.sale_id'))
             ->assertJsonPath('data.0.sale_slug', $create->json('data.sale_slug'))
-            ->assertJsonPath('data.0.sale.id', $create->json('data.sale.id'));
+            ->assertJsonPath('data.0.sale.id', $create->json('data.sale.id'))
+            ->assertJsonPath('data.0.sale.user', $actor->only(['id', 'name', 'login']));
 
         $this->actingAsApi($actor)
             ->getJson("/api/quote/{$quoteId}")

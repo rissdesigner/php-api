@@ -31,12 +31,7 @@ class SalesGoalClosingService
 
             $goal = $this->closableGoal($userId, $period);
             $items = $this->calculator->pendingItems($goal, $period);
-            $invoices = $items[SalesMetric::PaidInvoices->value];
-            $counts = collect($items)
-                ->except(SalesMetric::PaidInvoices->value)
-                ->map(fn (Collection $records): string => (string) $records->count())
-                ->all();
-            $result = $this->calculator->evaluate($goal, $counts, $invoices);
+            $result = $this->calculator->evaluateItems($goal, $items);
 
             $payment = SalesGoalPayment::query()->create([
                 ...$result,

@@ -29,6 +29,7 @@ class EventListResource extends JsonResource
             'end_at' => $this->end_at,
             'completed_at' => $this->completed_at,
             'sale_id' => $this->sale_id,
+            'sale' => new SaleRelatedResource($this->whenLoaded('sale')),
             'opportunity_id' => $this->opportunity_id,
             'location' => $this->location,
             'user_id' => $this->user_id,

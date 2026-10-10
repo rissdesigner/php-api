@@ -63,7 +63,7 @@ class OpportunityService
                 'closed_at' => $this->resolveClosedAt($status),
                 'created_by' => $actor->id,
             ]);
-            $sale->update(['user_id' => $opportunity->user_id]);
+            $this->syncSaleOwner($sale, $opportunity, $actor);
 
             if (array_key_exists('tags', $data)) {
                 $this->syncTags($opportunity, $data['tags'], $actor, TagType::Opportunity);
@@ -90,7 +90,7 @@ class OpportunityService
                 'expected_close_date' => $data['expected_close_date'] ?? null,
             ]);
             $opportunity->save();
-            $opportunity->sale()->update(['user_id' => $opportunity->user_id]);
+            $this->syncSaleOwner($opportunity->sale, $opportunity, $actor);
 
             if (array_key_exists('tags', $data)) {
                 $this->syncTags($opportunity, $data['tags'], $actor, TagType::Opportunity);
@@ -167,6 +167,29 @@ class OpportunityService
 
             return $opportunity;
         });
+    }
+
+    /**
+     * The opportunity seller owns the sale. A sale opened in this same request takes the seller
+     * without a log, since it never had a previous owner the team worked with.
+     */
+    private function syncSaleOwner(Sale $sale, Opportunity $opportunity, User $actor): void
+    {
+        if ((int) $sale->user_id === (int) $opportunity->user_id) {
+            return;
+        }
+
+        $previous = $sale->user;
+        $sale->update(['user_id' => $opportunity->user_id]);
+
+        if ($sale->wasRecentlyCreated) {
+            return;
+        }
+
+        $this->logs->record($sale->id, __('Owner changed from :previous to :next', [
+            'previous' => $previous?->name ?? '-',
+            'next' => $opportunity->user()->value('name'),
+        ]), $actor);
     }
 
     private function hasCompletedDocument(Opportunity $opportunity): bool

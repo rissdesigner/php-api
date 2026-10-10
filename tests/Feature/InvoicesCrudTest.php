@@ -61,7 +61,8 @@ class InvoicesCrudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.sale_id', $create->json('data.sale_id'))
             ->assertJsonPath('data.0.sale_slug', $create->json('data.sale_slug'))
-            ->assertJsonPath('data.0.sale.id', $create->json('data.sale.id'));
+            ->assertJsonPath('data.0.sale.id', $create->json('data.sale.id'))
+            ->assertJsonPath('data.0.sale.user', $actor->only(['id', 'name', 'login']));
 
         $this->actingAsApi($actor)
             ->getJson("/api/invoice/{$invoiceId}")
@@ -168,6 +169,7 @@ class InvoicesCrudTest extends TestCase
             ->assertJsonPath('data.quote.slug', $quote->slug)
             ->assertJsonPath('data.sale.id', $opportunity->sale_id)
             ->assertJsonPath('data.sale.opportunity', ['id' => $opportunity->id, 'slug' => $opportunity->slug])
+            ->assertJsonPath('data.sale.user', $actor->only(['id', 'name', 'login']))
             ->assertJsonPath('data.attachments.0.original_name', 'cfdi.pdf')
             ->assertJsonPath('data.attachments.0.created_by_user.id', $actor->id);
     }
