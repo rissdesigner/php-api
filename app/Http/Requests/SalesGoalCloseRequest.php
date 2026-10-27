@@ -2,10 +2,8 @@
 
 namespace App\Http\Requests;
 
-use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
-use Illuminate\Validation\Rule;
 
 class SalesGoalCloseRequest extends FormRequest
 {
@@ -20,7 +18,6 @@ class SalesGoalCloseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'user_id' => ['required', 'integer', Rule::exists(User::class, 'id')],
             'period' => ['required', 'date_format:Y-m'],
         ];
     }

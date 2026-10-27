@@ -67,7 +67,7 @@ class SalesGoalController extends Controller
 
     public function compliance(SalesGoalComplianceRequest $request): SalesGoalComplianceResource
     {
-        $compliance = $this->goals->compliance($request->integer('user_id'), $request->period());
+        $compliance = $this->goals->compliance($request->userId(), $request->period());
 
         abort_if($compliance === null, 404, __('There is no goal for this user and period.'));
 

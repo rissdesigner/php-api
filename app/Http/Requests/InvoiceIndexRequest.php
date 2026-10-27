@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Invoice;
+use Illuminate\Validation\Rule;
+
 class InvoiceIndexRequest extends PaginatedIndexRequest
 {
     /**
@@ -14,6 +17,7 @@ class InvoiceIndexRequest extends PaginatedIndexRequest
             'slug',
             'contact_id',
             'status_id',
+            'user_id',
             'currency_id',
             'sale_id',
             'sale_slug',
@@ -22,6 +26,7 @@ class InvoiceIndexRequest extends PaginatedIndexRequest
             'contact_name',
             'invoice_date',
             'due_date',
+            'paid_at',
             'subtotal',
             'discount',
             'tax',
@@ -30,6 +35,10 @@ class InvoiceIndexRequest extends PaginatedIndexRequest
             'created_at',
             'updated_at',
             'pending',
+            'receivable',
+            'as_of',
+            'sales_goal',
+            'sales_goal_payment',
         ];
     }
 
@@ -46,6 +55,7 @@ class InvoiceIndexRequest extends PaginatedIndexRequest
             'filter.sale_slug' => ['sometimes', 'string', 'max:255'],
             'filter.quote_slug' => ['sometimes', 'string', 'max:255'],
             'filter.status_id' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'filter.user_id' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'filter.currency_id' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'filter.created_by' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'filter.sale_id' => ['sometimes', 'integer', 'min:1'],
@@ -56,9 +66,14 @@ class InvoiceIndexRequest extends PaginatedIndexRequest
             'filter.total' => ['sometimes', 'string', 'max:50'],
             'filter.invoice_date' => $this->dateFilterRules(),
             'filter.due_date' => $this->dateFilterRules(),
+            'filter.paid_at' => $this->dateFilterRules(),
             'filter.created_at' => $this->dateFilterRules(),
             'filter.updated_at' => $this->dateFilterRules(),
             'filter.pending' => ['sometimes', 'boolean'],
+            'filter.receivable' => ['sometimes', Rule::in(['all', 'overdue', ...array_keys(Invoice::RECEIVABLE_BUCKETS)])],
+            'filter.as_of' => ['sometimes', 'date_format:Y-m-d'],
+            'filter.sales_goal' => $this->salesGoalFilterRules(),
+            'filter.sales_goal_payment' => $this->salesGoalPaymentFilterRules(),
         ];
     }
 }

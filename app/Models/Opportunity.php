@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
+use App\Concerns\FiltersBySalesGoal;
 use App\Concerns\VisibleThroughSale;
+use App\Enums\StatusLifecycle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Opportunity extends Model
 {
-    use AppliesListFilters, SoftDeletes, VisibleThroughSale;
+    use AppliesListFilters, FiltersBySalesGoal, SoftDeletes, VisibleThroughSale;
 
     protected $fillable = [
         'slug',
@@ -93,6 +95,19 @@ class Opportunity extends Model
     }
 
     /**
+     * Closed opportunities: `won` (completed status) or `lost` (cancelled status).
+     *
+     * @param  Builder<Opportunity>  $query
+     */
+    public function scopeOutcome(Builder $query, string $outcome): void
+    {
+        $query->whereHas(
+            'status',
+            fn (Builder $status) => $status->lifecycle($outcome === 'won' ? StatusLifecycle::Completed : StatusLifecycle::Cancel)
+        );
+    }
+
+    /**
      * @param  Builder<Opportunity>  $query
      * @param  array<string, mixed>  $filters
      */
@@ -129,6 +144,7 @@ class Opportunity extends Model
                     (string) $value
                 ),
                 'id' => $query->where('opportunities.id', $value),
+                'outcome' => $query->outcome((string) $value),
                 'expected_close_date' => $this->constrainDateOnlyRange(
                     $query,
                     'opportunities.expected_close_date',
@@ -139,6 +155,8 @@ class Opportunity extends Model
                     'opportunities.'.$column,
                     (string) $value
                 ),
+                'sales_goal' => $query->countedInSalesGoal((string) $value),
+                'sales_goal_payment' => $query->appliedInSalesGoalPayment((string) $value),
                 default => null,
             };
         }

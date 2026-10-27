@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Validation\Rule;
+
 class EventIndexRequest extends PaginatedIndexRequest
 {
     protected function defaultSort(): string
@@ -33,6 +35,10 @@ class EventIndexRequest extends PaginatedIndexRequest
             'end_at',
             'completed_at',
             'created_at',
+            'agenda',
+            'as_of',
+            'sales_goal',
+            'sales_goal_payment',
         ];
     }
 
@@ -59,6 +65,10 @@ class EventIndexRequest extends PaginatedIndexRequest
             'filter.end_at' => $this->dateFilterRules(),
             'filter.completed_at' => $this->dateFilterRules(),
             'filter.created_at' => $this->dateFilterRules(),
+            'filter.agenda' => ['sometimes', Rule::in(['overdue', 'today'])],
+            'filter.as_of' => ['sometimes', 'date_format:Y-m-d'],
+            'filter.sales_goal' => $this->salesGoalFilterRules(),
+            'filter.sales_goal_payment' => $this->salesGoalPaymentFilterRules(),
         ];
     }
 }

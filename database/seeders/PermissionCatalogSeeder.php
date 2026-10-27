@@ -114,6 +114,7 @@ class PermissionCatalogSeeder extends Seeder
             $this->usersGroup(),
             $this->administrationGroup(),
             $this->salesGoalsGroup(),
+            $this->dashboardGroup(),
         ];
     }
 
@@ -890,18 +891,27 @@ class PermissionCatalogSeeder extends Seeder
             'sort_order' => 10,
             'permissions' => [
                 $this->permission(
+                    'GET_SALES_GOALS_COMPLIANCE',
+                    'View my goal progress',
+                    'Ver mi avance de metas',
+                    'View your own progress towards your goal for the period.',
+                    'Ver tu propio avance de la meta del periodo.',
+                    1,
+                    [
+                        $this->route('GET', 'sales-goals/compliance'),
+                    ]
+                ),
+                $this->permission(
                     'SALES_GOALS_SUMMARY',
                     'View goal summary',
                     'Ver resumen de metas',
-                    'View the goal progress summary, the compliance of each seller and the closing statements.',
-                    'Ver el resumen de avance de metas, el cumplimiento de cada vendedor y los estados de cuenta de cierre.',
-                    1,
+                    'View the goal progress summary and the compliance of every seller.',
+                    'Ver el resumen de avance de metas y el cumplimiento de cada vendedor.',
+                    2,
                     [
                         $this->route('GET', 'sales-goals/summary'),
                         $this->route('GET', 'sales-goals/compliance'),
                         $this->route('GET', 'sales-goal-metrics'),
-                        $this->route('GET', 'sales-goal-payments'),
-                        $this->route('GET', 'sales-goal-payment/{salesGoalPayment}'),
                     ]
                 ),
                 $this->permission(
@@ -910,7 +920,7 @@ class PermissionCatalogSeeder extends Seeder
                     'Administrar metas',
                     'View, create, update and delete the monthly goals of each seller.',
                     'Consultar, crear, editar y eliminar las metas mensuales de cada vendedor.',
-                    2,
+                    3,
                     [
                         $this->route('GET', 'sales-goals'),
                         $this->route('GET', 'sales-goal-metrics'),
@@ -924,22 +934,78 @@ class PermissionCatalogSeeder extends Seeder
                     'SALES_GOALS_CLOSE',
                     'Close goal periods',
                     'Cerrar periodos de metas',
-                    'Close a seller period to generate the statement and delete the latest closing.',
-                    'Cerrar el periodo de un vendedor para generar su estado de cuenta y eliminar el último cierre.',
-                    3,
+                    'Close a period to generate the statements of every seller and apply their records.',
+                    'Cerrar un periodo para generar los estados de cuenta de todos los vendedores y aplicar sus registros.',
+                    4,
                     [
                         $this->route('POST', 'sales-goal/close'),
-                        $this->route('DELETE', 'sales-goal-payment/{salesGoalPayment}'),
                     ]
                 ),
                 $this->permission(
-                    'SALES_GOALS_VIEW_ALL',
-                    'View goals of every seller',
-                    'Ver metas de todos los vendedores',
-                    'View the summary and statements of every seller, not only your own.',
-                    'Ver el resumen y los estados de cuenta de todos los vendedores, no solo los propios.',
-                    4,
-                    []
+                    'GET_SALES_GOAL_PAYMENTS',
+                    'View goal closings',
+                    'Ver cierres de metas',
+                    'View the list of closed periods.',
+                    'Ver el listado de periodos cerrados.',
+                    5,
+                    [
+                        $this->route('GET', 'sales-goal-payments'),
+                    ]
+                ),
+                $this->permission(
+                    'GET_SALES_GOAL_PAYMENT_ID',
+                    'View goal closing detail',
+                    'Consultar cierre de metas',
+                    'View a closed period with the statement of every seller.',
+                    'Consultar un periodo cerrado con el estado de cuenta de cada vendedor.',
+                    6,
+                    [
+                        $this->route('GET', 'sales-goal-payment/{salesGoalPayment}'),
+                    ]
+                ),
+                $this->permission(
+                    'DELETE_SALES_GOAL_PAYMENT_ID',
+                    'Delete goal closings',
+                    'Eliminar cierres de metas',
+                    'Delete the latest closed period and release its records for the next closing.',
+                    'Eliminar el último periodo cerrado y liberar sus registros para el siguiente cierre.',
+                    7,
+                    [
+                        $this->route('DELETE', 'sales-goal-payment/{salesGoalPayment}'),
+                    ]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function dashboardGroup(): array
+    {
+        return [
+            'slug' => 'dashboard',
+            'name' => 'Dashboard',
+            'name_es' => 'Dashboard',
+            'sort_order' => 11,
+            'permissions' => [
+                $this->permission(
+                    'DASHBOARD_VIEW',
+                    'View dashboard',
+                    'Ver dashboard',
+                    'View the counts, amounts and charts of a period. Only admins see the whole team and the sellers widget.',
+                    'Ver los conteos, montos y gráficas de un periodo. Solo los administradores ven a todo el equipo y el widget de vendedores.',
+                    1,
+                    [
+                        $this->route('GET', 'dashboard/summary'),
+                        $this->route('GET', 'dashboard/opportunities-by-status'),
+                        $this->route('GET', 'dashboard/invoices-by-status'),
+                        $this->route('GET', 'dashboard/top-customers'),
+                        $this->route('GET', 'dashboard/sellers'),
+                        $this->route('GET', 'dashboard/receivables'),
+                        $this->route('GET', 'dashboard/alerts'),
+                        $this->route('GET', 'dashboard/win-rate'),
+                    ]
                 ),
             ],
         ];

@@ -23,6 +23,7 @@ class ContactListResource extends JsonResource
             'tax_id' => $this->tax_id,
             'description' => $this->description,
             'client_at' => $this->client_at,
+            'client_type' => $this->client_at ? 'client' : 'prospect',
             'user_id' => $this->user_id,
             'user_login' => $this->user?->login,
             'user_name' => $this->user?->name,

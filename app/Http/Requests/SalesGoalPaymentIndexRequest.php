@@ -14,7 +14,7 @@ class SalesGoalPaymentIndexRequest extends PaginatedIndexRequest
      */
     protected function allowedColumns(): array
     {
-        return ['id', 'slug', 'user_id', 'period', 'total_amount', 'created_at'];
+        return ['id', 'slug', 'period', 'users_count', 'bonus_amount', 'commission_amount', 'total_amount', 'created_at'];
     }
 
     /**
@@ -25,7 +25,6 @@ class SalesGoalPaymentIndexRequest extends PaginatedIndexRequest
         return [
             'filter.id' => ['sometimes', 'integer', 'min:1'],
             'filter.slug' => ['sometimes', 'string', 'max:255'],
-            'filter.user_id' => ['sometimes', 'integer', 'min:1'],
             'filter.period' => ['sometimes', 'date_format:Y-m'],
         ];
     }

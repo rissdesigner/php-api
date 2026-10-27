@@ -19,10 +19,17 @@ use Illuminate\Support\Facades\DB;
 class SalesGoalCalculator
 {
     /**
-     * Live results of goals from the same period, keyed by goal id.
+     * Subtotal before tax of an invoice in MXN, the base its commission is paid on.
+     */
+    public const COMMISSION_BASE_MXN = '(invoices.total - invoices.tax) * invoices.exchange_rate';
+
+    /**
+     * Live results of goals from the same period, keyed by goal id, with the pending records each
+     * metric counted (for paid invoices, the number of invoices behind the amount) and the base of
+     * the commission.
      *
      * @param  Collection<int, SalesGoal>  $goals
-     * @return array<int, array<string, mixed>>
+     * @return array<int, array{result: array<string, mixed>, records: array<string, int>, commission_base: string}>
      */
     public function evaluateMany(Collection $goals, Carbon $period): array
     {
@@ -45,13 +52,16 @@ class SalesGoalCalculator
             ->get(['records.owner_id', 'records.amount', 'records.commission_base'])
             ->groupBy('owner_id');
 
-        return $goals->mapWithKeys(fn (SalesGoal $goal): array => [
-            $goal->id => $this->evaluate(
-                $goal,
-                array_map(fn (Collection $totals): string => (string) ($totals[$goal->user_id] ?? 0), $counts),
-                $invoices->get($goal->user_id, collect()),
-            ),
-        ])->all();
+        return $goals->mapWithKeys(function (SalesGoal $goal) use ($counts, $invoices): array {
+            $ownCounts = array_map(fn (Collection $totals): int => (int) ($totals[$goal->user_id] ?? 0), $counts);
+            $ownInvoices = $invoices->get($goal->user_id, collect());
+
+            return [$goal->id => [
+                'result' => $this->evaluate($goal, array_map('strval', $ownCounts), $ownInvoices),
+                'records' => [...$ownCounts, SalesMetric::PaidInvoices->value => $ownInvoices->count()],
+                'commission_base' => $this->commissionBase($ownInvoices),
+            ]];
+        })->all();
     }
 
     /**
@@ -70,6 +80,28 @@ class SalesGoalCalculator
         }
 
         return $items;
+    }
+
+    /**
+     * Ids of the pending records of one seller and metric, the same ones pendingItems() returns.
+     */
+    public function pendingItemIds(SalesMetric $metric, Carbon $period, int $userId): Builder
+    {
+        return $this->pending($metric, $period, [$userId])->select('records.item_id');
+    }
+
+    /**
+     * Ids of the records of one seller and metric that a closing applied. Not built on records()
+     * because a record keeps counting in its closing even if its status changes afterwards.
+     */
+    public function appliedItemIds(SalesMetric $metric, int $paymentId, int $userId): Builder
+    {
+        $table = (new ($metric->modelClass()))->getTable();
+        $owned = in_array($metric, [SalesMetric::Quotes, SalesMetric::PaidInvoices], true)
+            ? DB::table($table)->join('sales', 'sales.id', '=', "{$table}.sale_id")->where('sales.user_id', $userId)
+            : DB::table($table)->where("{$table}.user_id", $userId);
+
+        return $owned->where("{$table}.sales_goal_payment_id", $paymentId)->select("{$table}.id");
     }
 
     /**
@@ -95,10 +127,7 @@ class SalesGoalCalculator
     {
         $actuals = [
             ...$counts,
-            SalesMetric::PaidInvoices->value => $invoices->reduce(
-                fn (string $sum, object $invoice): string => bcadd($sum, $this->round($invoice->amount), 2),
-                '0.00'
-            ),
+            SalesMetric::PaidInvoices->value => $this->amount($invoices),
         ];
         $metrics = [];
         $score = '0';
@@ -124,7 +153,9 @@ class SalesGoalCalculator
 
         $score = $this->round($score);
         $eligible = bccomp($score, (string) $goal->threshold_percent, 2) > 0;
-        $bonus = $eligible ? $this->round(bcdiv(bcmul((string) $goal->bonus_amount, $score, 6), '100', 6)) : '0.00';
+        // The score can pass 100 because paid invoices have no cap, but the bonus never exceeds its base.
+        $bonusScore = bccomp($score, '100', 2) > 0 ? '100' : $score;
+        $bonus = $eligible ? $this->round(bcdiv(bcmul((string) $goal->bonus_amount, $bonusScore, 6), '100', 6)) : '0.00';
         $commission = $invoices->reduce(
             fn (string $sum, object $invoice): string => bcadd($sum, $this->commission($goal, $invoice->commission_base), 2),
             '0.00'
@@ -141,6 +172,25 @@ class SalesGoalCalculator
             'total_amount' => bcadd($bonus, $commission, 2),
             'metrics' => $metrics,
         ];
+    }
+
+    /**
+     * @param  Collection<int, object>  $records  pending records with amount in MXN
+     */
+    public function amount(Collection $records): string
+    {
+        return $records->reduce(fn (string $sum, object $record): string => bcadd($sum, $this->round($record->amount), 2), '0.00');
+    }
+
+    /**
+     * @param  Collection<int, object>  $invoices  pending paid invoices with commission_base in MXN
+     */
+    public function commissionBase(Collection $invoices): string
+    {
+        return $invoices->reduce(
+            fn (string $sum, object $invoice): string => bcadd($sum, $this->round($invoice->commission_base), 2),
+            '0.00'
+        );
     }
 
     public function commission(SalesGoal $goal, mixed $base): string
@@ -175,14 +225,11 @@ class SalesGoalCalculator
             ->whereIn('records.owner_id', $userIds)
             ->whereColumn('records.occurred_at', '>=', 'first_goals.first_period')
             ->where('records.occurred_at', '<=', $period->copy()->endOfMonth())
-            ->whereNotExists(fn (Builder $applied) => $applied->selectRaw('1')
-                ->from('sales_goal_payment_items')
-                ->where('sales_goal_payment_items.metric', $metric->value)
-                ->whereColumn('sales_goal_payment_items.item_id', 'records.item_id'));
+            ->whereNull('records.sales_goal_payment_id');
     }
 
     /**
-     * Every record of a metric with its owner (seller) and the date it counts on.
+     * Every record of a metric with its owner (seller), the date it counts on and the closing that applied it.
      */
     private function records(SalesMetric $metric): Builder
     {
@@ -192,8 +239,9 @@ class SalesGoalCalculator
                 ->join('statuses', 'statuses.id', '=', 'opportunities.status_id')
                 ->whereNull('opportunities.deleted_at')
                 ->whereIn('statuses.status', $this->countableLifecycles())
-                ->groupBy('contacts.id', 'contacts.user_id')
+                ->groupBy('contacts.id', 'contacts.user_id', 'contacts.sales_goal_payment_id')
                 ->selectRaw('contacts.id AS item_id, contacts.user_id AS owner_id, MIN(opportunities.created_at) AS occurred_at')
+                ->addSelect('contacts.sales_goal_payment_id')
                 ->selectRaw('NULL AS amount, NULL AS commission_base')
                 ->toBase(),
             SalesMetric::Events => $this->countable(Event::query(), 'events.user_id'),
@@ -208,8 +256,9 @@ class SalesGoalCalculator
                 ->where('statuses.status', StatusLifecycle::Completed->value)
                 ->whereNotNull('invoices.paid_at')
                 ->selectRaw('invoices.id AS item_id, sales.user_id AS owner_id, invoices.paid_at AS occurred_at')
+                ->addSelect('invoices.sales_goal_payment_id')
                 ->selectRaw('invoices.total * invoices.exchange_rate AS amount')
-                ->selectRaw('(invoices.total - invoices.tax) * invoices.exchange_rate AS commission_base')
+                ->selectRaw(self::COMMISSION_BASE_MXN.' AS commission_base')
                 ->toBase(),
         };
     }
@@ -224,6 +273,7 @@ class SalesGoalCalculator
         return $query->join('statuses', 'statuses.id', '=', "{$table}.status_id")
             ->whereIn('statuses.status', $this->countableLifecycles())
             ->selectRaw("{$table}.id AS item_id, {$ownerColumn} AS owner_id, {$table}.created_at AS occurred_at")
+            ->addSelect("{$table}.sales_goal_payment_id")
             ->selectRaw('NULL AS amount, NULL AS commission_base')
             ->toBase();
     }

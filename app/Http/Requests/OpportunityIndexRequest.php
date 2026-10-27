@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Validation\Rule;
+
 class OpportunityIndexRequest extends PaginatedIndexRequest
 {
     /**
@@ -27,6 +29,9 @@ class OpportunityIndexRequest extends PaginatedIndexRequest
             'closed_at',
             'created_at',
             'updated_at',
+            'outcome',
+            'sales_goal',
+            'sales_goal_payment',
         ];
     }
 
@@ -53,6 +58,9 @@ class OpportunityIndexRequest extends PaginatedIndexRequest
             'filter.closed_at' => $this->dateFilterRules(),
             'filter.created_at' => $this->dateFilterRules(),
             'filter.updated_at' => $this->dateFilterRules(),
+            'filter.outcome' => ['sometimes', Rule::in(['won', 'lost'])],
+            'filter.sales_goal' => $this->salesGoalFilterRules(),
+            'filter.sales_goal_payment' => $this->salesGoalPaymentFilterRules(),
         ];
     }
 }

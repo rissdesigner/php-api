@@ -15,16 +15,12 @@ class SalesGoalPaymentResource extends JsonResource
         return [
             'id' => $this->id,
             'slug' => $this->slug,
-            'user_id' => $this->user_id,
-            'user' => $this->whenLoaded('user', fn () => [
-                'id' => $this->user?->id,
-                'name' => $this->user?->name,
-                'login' => $this->user?->login,
-            ]),
-            'sales_goal_id' => $this->sales_goal_id,
             'period' => $this->period?->format('Y-m'),
-            ...$this->result(),
-            'items' => SalesGoalPaymentItemResource::collection($this->whenLoaded('items')),
+            'users_count' => $this->users_count,
+            'bonus_amount' => $this->bonus_amount,
+            'commission_amount' => $this->commission_amount,
+            'total_amount' => $this->total_amount,
+            'users' => SalesGoalPaymentUserResource::collection($this->whenLoaded('users')),
             'created_by' => $this->created_by,
             'created_by_user' => $this->whenLoaded('createdBy', fn () => [
                 'id' => $this->createdBy?->id,

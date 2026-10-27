@@ -2,19 +2,18 @@
 
 namespace App\Http\Requests;
 
-use App\Models\User;
-use Illuminate\Validation\Rule;
-
 class SalesGoalComplianceRequest extends SalesGoalSummaryRequest
 {
     /**
-     * @return array<string, mixed>
+     * Anyone with the route sees their own progress; the progress of another seller needs the summary permission.
      */
-    public function rules(): array
+    public function authorize(): bool
     {
-        return [
-            ...parent::rules(),
-            'user_id' => ['required', 'integer', Rule::exists(User::class, 'id')],
-        ];
+        return $this->userId() === $this->user()->id || $this->user()->hasPermission('SALES_GOALS_SUMMARY');
+    }
+
+    public function userId(): int
+    {
+        return $this->has('user_id') ? $this->integer('user_id') : $this->user()->id;
     }
 }

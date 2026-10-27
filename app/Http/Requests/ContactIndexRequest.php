@@ -19,7 +19,7 @@ class ContactIndexRequest extends PaginatedIndexRequest
             'tax_id',
             'description',
             'client_at',
-            'client',
+            'client_type',
             'user_id',
             'user_login',
             'user_name',
@@ -36,6 +36,8 @@ class ContactIndexRequest extends PaginatedIndexRequest
             'updated_by',
             'created_at',
             'updated_at',
+            'sales_goal',
+            'sales_goal_payment',
         ];
     }
 
@@ -54,7 +56,7 @@ class ContactIndexRequest extends PaginatedIndexRequest
             'filter.tax_id' => ['sometimes', 'string', 'max:255'],
             'filter.description' => ['sometimes', 'string', 'max:255'],
             'filter.client_at' => $this->dateFilterRules(),
-            'filter.client' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'filter.client_type' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'filter.user_id' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'filter.user_login' => ['sometimes', 'string', 'max:255'],
             'filter.user_name' => ['sometimes', 'string', 'max:255'],
@@ -71,6 +73,8 @@ class ContactIndexRequest extends PaginatedIndexRequest
             'filter.updated_by' => ['sometimes', 'integer', 'min:1'],
             'filter.created_at' => $this->dateFilterRules(),
             'filter.updated_at' => $this->dateFilterRules(),
+            'filter.sales_goal' => $this->salesGoalFilterRules(),
+            'filter.sales_goal_payment' => $this->salesGoalPaymentFilterRules(),
         ];
     }
 }

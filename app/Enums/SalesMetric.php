@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\Opportunity;
 use App\Models\Quote;
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 
 enum SalesMetric: string
 {
@@ -25,6 +26,17 @@ enum SalesMetric: string
     public static function catalog(): array
     {
         return array_map(fn (self $metric): array => $metric->definition(), self::cases());
+    }
+
+    public static function forModel(Model $model): self
+    {
+        foreach (self::cases() as $metric) {
+            if ($model instanceof ($metric->modelClass())) {
+                return $metric;
+            }
+        }
+
+        throw new LogicException('No sales metric counts '.$model::class.'.');
     }
 
     /**

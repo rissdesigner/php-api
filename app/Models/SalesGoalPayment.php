@@ -6,25 +6,21 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SalesGoalPayment extends Model
 {
+    use SoftDeletes;
+
     public const UPDATED_AT = null;
 
     protected $fillable = [
         'slug',
-        'user_id',
-        'sales_goal_id',
         'period',
-        'score',
-        'threshold_percent',
-        'eligible',
-        'bonus_base',
+        'users_count',
         'bonus_amount',
-        'commission_percent',
         'commission_amount',
         'total_amount',
-        'metrics',
         'created_by',
     ];
 
@@ -32,56 +28,21 @@ class SalesGoalPayment extends Model
     {
         return [
             'period' => 'date',
-            'score' => 'decimal:2',
-            'threshold_percent' => 'decimal:2',
-            'eligible' => 'boolean',
-            'bonus_base' => 'decimal:2',
+            'users_count' => 'integer',
             'bonus_amount' => 'decimal:2',
-            'commission_percent' => 'decimal:2',
             'commission_amount' => 'decimal:2',
             'total_amount' => 'decimal:2',
-            'metrics' => 'array',
         ];
     }
 
-    public function user(): BelongsTo
+    public function users(): HasMany
     {
-        return $this->belongsTo(User::class);
-    }
-
-    public function salesGoal(): BelongsTo
-    {
-        return $this->belongsTo(SalesGoal::class);
-    }
-
-    public function items(): HasMany
-    {
-        return $this->hasMany(SalesGoalPaymentItem::class);
+        return $this->hasMany(SalesGoalPaymentUser::class)->orderBy('user_id');
     }
 
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
-    }
-
-    /**
-     * The stored result, shaped like SalesGoalCalculator::evaluate().
-     *
-     * @return array<string, mixed>
-     */
-    public function result(): array
-    {
-        return [
-            'score' => $this->score,
-            'threshold_percent' => $this->threshold_percent,
-            'eligible' => $this->eligible,
-            'bonus_base' => $this->bonus_base,
-            'bonus_amount' => $this->bonus_amount,
-            'commission_percent' => $this->commission_percent,
-            'commission_amount' => $this->commission_amount,
-            'total_amount' => $this->total_amount,
-            'metrics' => $this->metrics,
-        ];
     }
 
     /**
@@ -93,7 +54,6 @@ class SalesGoalPayment extends Model
         foreach ($filters as $column => $value) {
             match ($column) {
                 'slug' => $query->whereLike('sales_goal_payments.slug', '%'.addcslashes((string) $value, '\\%_').'%'),
-                'user_id' => $query->where('sales_goal_payments.user_id', $value),
                 'period' => $query->whereDate('sales_goal_payments.period', $value.'-01'),
                 default => null,
             };
@@ -107,7 +67,7 @@ class SalesGoalPayment extends Model
     {
         $direction = $direction === 'desc' ? 'desc' : 'asc';
 
-        if (! in_array($column, ['id', 'slug', 'user_id', 'period', 'total_amount', 'created_at'], true)) {
+        if (! in_array($column, ['id', 'slug', 'period', 'users_count', 'bonus_amount', 'commission_amount', 'total_amount', 'created_at'], true)) {
             $query->orderBy('sales_goal_payments.id');
 
             return;

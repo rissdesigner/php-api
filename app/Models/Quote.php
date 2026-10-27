@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
+use App\Concerns\FiltersBySalesGoal;
 use App\Concerns\VisibleThroughSale;
 use App\Enums\DiscountType;
+use App\Enums\StatusLifecycle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Quote extends Model
 {
-    use AppliesListFilters, SoftDeletes, VisibleThroughSale;
+    use AppliesListFilters, FiltersBySalesGoal, SoftDeletes, VisibleThroughSale;
 
     protected $fillable = [
         'slug',
@@ -98,6 +100,19 @@ class Quote extends Model
     }
 
     /**
+     * Quotes still awaiting an answer: draft or active status (not accepted, rejected, expired or cancelled).
+     *
+     * @param  Builder<Quote>  $query
+     */
+    public function scopeOpen(Builder $query): void
+    {
+        $query->whereHas(
+            'status',
+            fn (Builder $status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active)
+        );
+    }
+
+    /**
      * @param  Builder<Quote>  $query
      * @param  array<string, mixed>  $filters
      */
@@ -145,6 +160,11 @@ class Quote extends Model
                     (string) $value
                 ),
                 'id' => $query->where('quotes.id', $value),
+                'user_id' => $query->whereHas(
+                    'sale',
+                    fn (Builder $sale) => $this->constrainExactOrIn($sale, 'sales.user_id', (string) $value)
+                ),
+                'open' => $query->when(filter_var($value, FILTER_VALIDATE_BOOLEAN), fn (Builder $open) => $open->open()),
                 'expiration_date' => $this->constrainDateOnlyRange(
                     $query,
                     'quotes.expiration_date',
@@ -155,6 +175,8 @@ class Quote extends Model
                     'quotes.'.$column,
                     (string) $value
                 ),
+                'sales_goal' => $query->countedInSalesGoal((string) $value),
+                'sales_goal_payment' => $query->appliedInSalesGoalPayment((string) $value),
                 default => null,
             };
         }

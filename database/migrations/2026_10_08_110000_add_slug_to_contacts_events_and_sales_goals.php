@@ -14,7 +14,6 @@ return new class extends Migration
         'contacts' => ['contact', 'CT'],
         'events' => ['event', 'EV'],
         'sales_goals' => ['sales_goal', 'SG'],
-        'sales_goal_payments' => ['sales_goal_payment', 'SGP'],
     ];
 
     public function up(): void

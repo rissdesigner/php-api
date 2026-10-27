@@ -124,6 +124,10 @@ class Payment extends Model
                     )
                 ),
                 'id', 'invoice_id', 'contact_id' => $query->where('payments.'.$column, $value),
+                'user_id' => $query->whereHas(
+                    'sale',
+                    fn (Builder $sale) => $this->constrainExactOrIn($sale, 'sales.user_id', (string) $value)
+                ),
                 'status_id', 'currency_id', 'payment_method_id' => $this->constrainExactOrIn(
                     $query,
                     'payments.'.$column,

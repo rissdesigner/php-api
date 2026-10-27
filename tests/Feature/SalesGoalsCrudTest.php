@@ -120,9 +120,9 @@ class SalesGoalsCrudTest extends TestCase
     {
         $id = $this->store(['period' => '2026-09'])->assertCreated()->json('data.id');
         foreach (['2026-09', '2026-10'] as $period) {
-            $this->api()->postJson('/api/sales-goal/close', ['user_id' => $this->seller->id, 'period' => $period])
+            $this->api()->postJson('/api/sales-goal/close', ['period' => $period])
                 ->assertCreated()
-                ->assertJsonPath('data.sales_goal_id', $id);
+                ->assertJsonPath('data.users.0.sales_goal_id', $id);
         }
 
         $this->api()->putJson("/api/sales-goal/{$id}", $this->payload(['bonus_amount' => 9999]))
@@ -141,9 +141,26 @@ class SalesGoalsCrudTest extends TestCase
             ->assertJsonPath('errors.period.0', 'A goal already applied in a closing cannot be deleted.');
         $this->store(['period' => '2026-10'])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.period.0', 'The goal must start after the last closed period of the user.');
+            ->assertJsonPath('errors.period.0', 'The goal must start after the last closed period.');
         $this->store(['period' => '2026-11'])->assertCreated();
         $this->assertSame(2, SalesGoal::query()->count());
+    }
+
+    public function test_goals_of_sellers_left_out_of_a_closing_cannot_cover_its_period(): void
+    {
+        $other = User::factory()->create(['role' => 'user']);
+        $ended = $this->store(['period' => '2026-08', 'effective_to' => '2026-08'])->assertCreated()->json('data.id');
+        $this->store(['user_id' => $other->id, 'period' => '2026-09'])->assertCreated();
+        $this->api()->postJson('/api/sales-goal/close', ['period' => '2026-09'])->assertCreated();
+
+        $this->store(['user_id' => $this->seller->id, 'period' => '2026-09'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.period.0', 'The goal must start after the last closed period.');
+        $this->api()->putJson("/api/sales-goal/{$ended}", $this->payload(['period' => '2026-08', 'effective_to' => '2026-10']))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.effective_to.0', 'The goal cannot be extended over periods that are already closed.');
+        $this->api()->putJson("/api/sales-goal/{$ended}", $this->payload(['period' => '2026-08', 'effective_to' => '2026-08']))
+            ->assertOk();
     }
 
     public function test_end_month_cannot_be_before_the_start_month(): void

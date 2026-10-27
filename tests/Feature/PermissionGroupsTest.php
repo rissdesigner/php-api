@@ -47,6 +47,7 @@ class PermissionGroupsTest extends TestCase
             'users',
             'administration',
             'sales_goals',
+            'dashboard',
         ], $slugs);
 
         $contacts = collect($response->json('data'))->firstWhere('slug', 'contacts');

@@ -271,6 +271,36 @@ class ContactsIndexTest extends TestCase
         );
     }
 
+    public function test_contacts_expose_and_filter_by_client_type(): void
+    {
+        $auth = User::factory()->create(['role' => 'admin']);
+        Contact::factory()->create(['user_id' => $auth->id, 'name' => 'client', 'client_at' => '2026-08-01 10:00:00']);
+        Contact::factory()->create(['user_id' => $auth->id, 'name' => 'prospect', 'client_at' => null]);
+        $token = $auth->createToken('api')->plainTextToken;
+
+        $all = $this->withToken($token)->getJson('/api/contacts');
+        $clients = $this->withToken($token)->getJson('/api/contacts?filter[client_type]=client');
+        $prospects = $this->withToken($token)->getJson('/api/contacts?filter[client_type]=prospect');
+
+        $all->assertOk();
+        $this->assertSame(
+            ['client' => 'client', 'prospect' => 'prospect'],
+            collect($all->json('data'))->pluck('client_type', 'name')->sortKeys()->all()
+        );
+        $clients->assertOk();
+        $this->assertSame(['client'], collect($clients->json('data'))->pluck('name')->all());
+        $prospects->assertOk();
+        $this->assertSame(['prospect'], collect($prospects->json('data'))->pluck('name')->all());
+
+        $asc = $this->withToken($token)->getJson('/api/contacts?sort=client_type');
+        $desc = $this->withToken($token)->getJson('/api/contacts?sort=-client_type');
+
+        $asc->assertOk();
+        $this->assertSame(['client', 'prospect'], collect($asc->json('data'))->pluck('client_type')->all());
+        $desc->assertOk();
+        $this->assertSame(['prospect', 'client'], collect($desc->json('data'))->pluck('client_type')->all());
+    }
+
     public function test_contacts_can_filter_and_sort_by_company_name(): void
     {
         $auth = User::factory()->create(['role' => 'admin']);

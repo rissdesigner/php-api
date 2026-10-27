@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\FiltersBySalesGoal;
 use App\Concerns\VisibleToOwner;
 use App\Enums\ContactMethod;
 use App\Enums\Language;
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 class Contact extends Model
 {
     /** @use HasFactory<ContactFactory> */
-    use HasFactory, SoftDeletes, VisibleToOwner;
+    use FiltersBySalesGoal, HasFactory, SoftDeletes, VisibleToOwner;
 
     protected $fillable = [
         'slug',
@@ -82,13 +83,15 @@ class Contact extends Model
                     'contacts.'.$column,
                     (string) $value
                 ),
-                'client' => $this->constrainClientType($query, (string) $value),
+                'client_type' => $this->constrainClientType($query, (string) $value),
                 'company_id', 'country_id', 'updated_by' => $query->where('contacts.'.$column, $value),
                 'id' => $this->constrainByRefId($query, (string) $value),
                 'client_at', 'created_at', 'updated_at' => $this->constrainDateRange($query, 'contacts.'.$column, (string) $value),
                 'address_name' => $this->constrainByAddressName($query, (string) $value),
                 'phone' => $this->constrainByPhone($query, (string) $value),
                 'company_name' => $this->constrainByCompanyName($query, (string) $value),
+                'sales_goal' => $query->countedInSalesGoal((string) $value),
+                'sales_goal_payment' => $query->appliedInSalesGoalPayment((string) $value),
                 default => null,
             };
         }
@@ -109,6 +112,13 @@ class Contact extends Model
 
         if ($column === 'company_name') {
             $this->orderByRelatedCompany($query, $direction);
+
+            return;
+        }
+
+        // Alphabetical order of client_type: 'client' (has client_at) before 'prospect'.
+        if ($column === 'client_type') {
+            $query->orderByRaw('contacts.client_at IS NULL '.$direction);
 
             return;
         }
@@ -146,9 +156,6 @@ class Contact extends Model
         $query->orderBy('contacts.'.$column, $direction);
     }
 
-    /**
-     * @param  Builder<Contact>  $query
-     */
     /**
      * @param  Builder<Contact>  $query
      */

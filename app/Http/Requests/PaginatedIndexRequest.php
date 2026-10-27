@@ -118,6 +118,26 @@ class PaginatedIndexRequest extends FormRequest
     }
 
     /**
+     * `<user_id>:<YYYY-MM>`, as GET /sales-goals/compliance builds it in `list_filter`.
+     *
+     * @return list<string>
+     */
+    protected function salesGoalFilterRules(): array
+    {
+        return ['sometimes', 'string', 'regex:/^\d+:\d{4}-(0[1-9]|1[0-2])$/'];
+    }
+
+    /**
+     * `<sales_goal_payment_id>:<user_id>`, as GET /sales-goal-payment/{id} builds it in `list_filter`.
+     *
+     * @return list<string>
+     */
+    protected function salesGoalPaymentFilterRules(): array
+    {
+        return ['sometimes', 'string', 'regex:/^\d+:\d+$/'];
+    }
+
+    /**
      * @return list<mixed>
      */
     protected function dateFilterRules(): array

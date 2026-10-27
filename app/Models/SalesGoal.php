@@ -25,11 +25,6 @@ class SalesGoal extends Model
         'created_at',
     ];
 
-    /**
-     * Capability flag without routes: lets a user see the summary and statements of every seller.
-     */
-    public const VIEW_ALL_PERMISSION = 'SALES_GOALS_VIEW_ALL';
-
     protected $fillable = [
         'slug',
         'user_id',
@@ -73,9 +68,9 @@ class SalesGoal extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
-    public function payments(): HasMany
+    public function paymentUsers(): HasMany
     {
-        return $this->hasMany(SalesGoalPayment::class);
+        return $this->hasMany(SalesGoalPaymentUser::class);
     }
 
     /**

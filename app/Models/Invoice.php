@@ -3,19 +3,34 @@
 namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
+use App\Concerns\FiltersBySalesGoal;
 use App\Concerns\VisibleThroughSale;
 use App\Enums\DiscountType;
 use App\Enums\StatusLifecycle;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class Invoice extends Model
 {
-    use AppliesListFilters, SoftDeletes, VisibleThroughSale;
+    use AppliesListFilters, FiltersBySalesGoal, SoftDeletes, VisibleThroughSale;
+
+    /**
+     * Receivable buckets in display order. Each one is [min, max] days past due_date, inclusive;
+     * a null max has no limit. `current` (not due yet or without due_date) has no range.
+     */
+    public const RECEIVABLE_BUCKETS = [
+        'current' => null,
+        '1_30' => [1, 30],
+        '31_60' => [31, 60],
+        '61_90' => [61, 90],
+        '90_plus' => [91, null],
+    ];
 
     protected $fillable = [
         'slug',
@@ -151,6 +166,39 @@ class Invoice extends Model
     }
 
     /**
+     * Invoices with a balance that are not cancelled, in the bucket of days past due_date as of $asOf.
+     * Besides the buckets, `all` takes every bucket and `overdue` every bucket but `current`.
+     *
+     * @param  Builder<Invoice>  $query
+     */
+    public function scopeReceivable(Builder $query, string $bucket, CarbonInterface $asOf): void
+    {
+        $query->whereNotIn('invoices.status_id', Status::query()->select('id')->where('code', 'INV_CANCELLED'))
+            // balance() rounds to cents, so less than half a cent pending counts as paid.
+            ->where(Payment::appliedBaseTotalForInvoice(), '<', DB::raw('(invoices.total - 0.005) * invoices.exchange_rate'));
+
+        if ($bucket === 'all') {
+            return;
+        }
+
+        if ($bucket === 'current') {
+            $query->where(fn (Builder $due) => $due->whereNull('invoices.due_date')
+                ->orWhereDate('invoices.due_date', '>=', $asOf->toDateString()));
+
+            return;
+        }
+
+        [$minDays, $maxDays] = $bucket === 'overdue' ? [1, null] : self::RECEIVABLE_BUCKETS[$bucket];
+
+        $query->whereDate('invoices.due_date', '<=', $asOf->copy()->subDays($minDays)->toDateString())
+            ->when($maxDays !== null, fn (Builder $due) => $due->whereDate(
+                'invoices.due_date',
+                '>=',
+                $asOf->copy()->subDays($maxDays)->toDateString()
+            ));
+    }
+
+    /**
      * @param  Builder<Invoice>  $query
      * @param  array<string, mixed>  $filters
      */
@@ -198,7 +246,15 @@ class Invoice extends Model
                     (string) $value
                 ),
                 'id' => $query->where('invoices.id', $value),
+                'user_id' => $query->whereHas(
+                    'sale',
+                    fn (Builder $sale) => $this->constrainExactOrIn($sale, 'sales.user_id', (string) $value)
+                ),
                 'pending' => $this->constrainPending($query, filter_var($value, FILTER_VALIDATE_BOOLEAN)),
+                'receivable' => $query->receivable(
+                    (string) $value,
+                    isset($filters['as_of']) ? Carbon::parse($filters['as_of']) : Carbon::today()
+                ),
                 'invoice_date', 'due_date' => $this->constrainDateOnlyRange(
                     $query,
                     'invoices.'.$column,
@@ -209,6 +265,9 @@ class Invoice extends Model
                     'invoices.'.$column,
                     (string) $value
                 ),
+                'paid_at' => $this->constrainDateRange($query, 'invoices.paid_at', (string) $value),
+                'sales_goal' => $query->countedInSalesGoal((string) $value),
+                'sales_goal_payment' => $query->appliedInSalesGoalPayment((string) $value),
                 default => null,
             };
         }

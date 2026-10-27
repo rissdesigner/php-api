@@ -3,19 +3,22 @@
 namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
+use App\Concerns\FiltersBySalesGoal;
 use App\Concerns\VisibleToOwner;
 use App\Enums\EventDirection;
 use App\Enums\EventOutcome;
+use App\Enums\StatusLifecycle;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 class Event extends Model
 {
-    use AppliesListFilters, SoftDeletes, VisibleToOwner;
+    use AppliesListFilters, FiltersBySalesGoal, SoftDeletes, VisibleToOwner;
 
     protected $fillable = [
         'slug',
@@ -118,6 +121,29 @@ class Event extends Model
     }
 
     /**
+     * Events still to be done: draft or active status (not completed or cancelled).
+     *
+     * @param  Builder<Event>  $query
+     */
+    public function scopeOpen(Builder $query): void
+    {
+        $query->whereHas(
+            'status',
+            fn (Builder $status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active)
+        );
+    }
+
+    /**
+     * Open events starting before $asOf (`overdue`) or on that day (`today`).
+     *
+     * @param  Builder<Event>  $query
+     */
+    public function scopeAgenda(Builder $query, string $agenda, CarbonInterface $asOf): void
+    {
+        $query->open()->whereDate('events.start_at', $agenda === 'overdue' ? '<' : '=', $asOf->toDateString());
+    }
+
+    /**
      * @param  Builder<Event>  $query
      * @param  array<string, mixed>  $filters
      */
@@ -142,11 +168,17 @@ class Event extends Model
                         '%'.$this->escapeLike((string) $value).'%'
                     )
                 ),
+                'agenda' => $query->agenda(
+                    (string) $value,
+                    isset($filters['as_of']) ? Carbon::parse($filters['as_of']) : Carbon::today()
+                ),
                 'start_at', 'end_at', 'completed_at', 'created_at' => $this->constrainDateRange(
                     $query,
                     'events.'.$column,
                     (string) $value
                 ),
+                'sales_goal' => $query->countedInSalesGoal((string) $value),
+                'sales_goal_payment' => $query->appliedInSalesGoalPayment((string) $value),
                 default => null,
             };
         }

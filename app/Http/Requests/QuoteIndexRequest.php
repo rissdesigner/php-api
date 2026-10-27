@@ -14,6 +14,7 @@ class QuoteIndexRequest extends PaginatedIndexRequest
             'slug',
             'contact_id',
             'status_id',
+            'user_id',
             'currency_id',
             'sale_id',
             'sale_slug',
@@ -28,6 +29,9 @@ class QuoteIndexRequest extends PaginatedIndexRequest
             'created_by',
             'created_at',
             'updated_at',
+            'open',
+            'sales_goal',
+            'sales_goal_payment',
         ];
     }
 
@@ -44,6 +48,7 @@ class QuoteIndexRequest extends PaginatedIndexRequest
             'filter.sale_slug' => ['sometimes', 'string', 'max:255'],
             'filter.parent_quote_slug' => ['sometimes', 'string', 'max:255'],
             'filter.status_id' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'filter.user_id' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'filter.currency_id' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'filter.created_by' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'filter.sale_id' => ['sometimes', 'integer', 'min:1'],
@@ -55,6 +60,9 @@ class QuoteIndexRequest extends PaginatedIndexRequest
             'filter.expiration_date' => $this->dateFilterRules(),
             'filter.created_at' => $this->dateFilterRules(),
             'filter.updated_at' => $this->dateFilterRules(),
+            'filter.open' => ['sometimes', 'boolean'],
+            'filter.sales_goal' => $this->salesGoalFilterRules(),
+            'filter.sales_goal_payment' => $this->salesGoalPaymentFilterRules(),
         ];
     }
 }
