@@ -230,7 +230,7 @@ class PermissionCatalogSeeder extends Seeder
                     [$this->route('DELETE', 'contact/{contact}')]
                 ),
             ],
-            'children' => [$this->contactLogsGroup()],
+            'children' => [$this->contactLogsGroup(), $this->contactAiGroup()],
         ];
     }
 
@@ -282,6 +282,39 @@ class PermissionCatalogSeeder extends Seeder
                     'Eliminar una entrada de bitácora de contactos.',
                     3,
                     [$this->route('DELETE', 'contact/{contact}/log/{log}')]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function contactAiGroup(): array
+    {
+        return [
+            'slug' => 'contacts.ai',
+            'name' => 'AI insights',
+            'name_es' => 'Análisis con IA',
+            'sort_order' => 2,
+            'permissions' => [
+                $this->permission(
+                    'GET_CONTACT_ID_AI',
+                    'View AI insights',
+                    'Ver análisis con IA',
+                    'View the latest AI summary and suggested opportunities and events of a contact.',
+                    'Ver el último resumen y las oportunidades y eventos sugeridos por IA de un contacto.',
+                    1,
+                    [$this->route('GET', 'contact/{contact}/ai/{type}')]
+                ),
+                $this->permission(
+                    'POST_CONTACT_ID_AI',
+                    'Generate AI insights',
+                    'Generar análisis con IA',
+                    'Generate an AI summary and suggested opportunities and events from the contact history.',
+                    'Generar con IA un resumen y oportunidades y eventos sugeridos a partir del historial del contacto.',
+                    2,
+                    [$this->route('POST', 'contact/{contact}/ai/{type}')]
                 ),
             ],
         ];

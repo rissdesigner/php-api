@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\ContactInsightController;
 use App\Http\Controllers\ContactLogController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,3 +24,6 @@ Route::delete('/contact/{contact}/log/{log}/attachment/{attachment}', [ContactLo
 Route::post('/contact/{contact}/log/{log}/reaction', [ContactLogController::class, 'storeReaction']);
 Route::delete('/contact/{contact}/log/{log}/reaction', [ContactLogController::class, 'destroyReaction']);
 Route::get('/contact/{contact}/log/{log}/reactions', [ContactLogController::class, 'indexReactions']);
+Route::get('/contact/{contact}/ai/{type}', [ContactInsightController::class, 'show']);
+Route::post('/contact/{contact}/ai/{type}', [ContactInsightController::class, 'store'])
+    ->middleware('throttle:10,1');

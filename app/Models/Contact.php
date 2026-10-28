@@ -488,4 +488,9 @@ class Contact extends Model
     {
         return $this->hasMany(ContactLog::class);
     }
+
+    public function aiGenerations(): HasMany
+    {
+        return $this->hasMany(AiGeneration::class);
+    }
 }

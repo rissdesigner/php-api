@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Services\Llm\AnthropicLlmClient;
+use App\Services\Llm\LlmClient;
+use App\Services\Llm\OpenAiLlmClient;
 use Illuminate\Support\ServiceProvider;
+use InvalidArgumentException;
 use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
@@ -12,7 +16,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(LlmClient::class, function (): LlmClient {
+            $driver = config('llm.driver');
+            $config = config("llm.providers.{$driver}");
+            $timeout = (int) config('llm.timeout');
+
+            return match ($driver) {
+                'anthropic' => new AnthropicLlmClient($config, $timeout),
+                'openai' => new OpenAiLlmClient($config, $timeout),
+                'gemini' => new OpenAiLlmClient($config, $timeout, 'gemini'),
+                default => throw new InvalidArgumentException("Unsupported LLM_DRIVER [{$driver}]."),
+            };
+        });
     }
 
     /**

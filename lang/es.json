@@ -85,5 +85,6 @@
     "Bonus: :base × 100% = :bonus (score :score% capped at 100%; threshold :threshold%)": "Bono: :base × 100% = :bonus (cumplimiento de :score% con tope de 100%; umbral :threshold%)",
     "Commission: :commission_base × :percent% = :commission (subtotal before tax of the paid invoices)": "Comisión: :commission_base × :percent% = :commission (subtotal sin IVA de las facturas pagadas)",
     "Commission: :commission_base × :percent% ≈ :commission (calculated invoice by invoice on the subtotal before tax)": "Comisión: :commission_base × :percent% ≈ :commission (calculada factura por factura sobre el subtotal sin IVA)",
-    "Total to pay: :bonus + :commission = :total": "Total por pagar: :bonus + :commission = :total"
+    "Total to pay: :bonus + :commission = :total": "Total por pagar: :bonus + :commission = :total",
+    "The AI service is not available right now.": "El servicio de IA no está disponible en este momento."
 }
