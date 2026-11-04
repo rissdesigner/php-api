@@ -1,0 +1,20 @@
+services:
+  pgsql:
+    image: postgres:18
+    ports:
+      - "${DB_PORT:-5433}:5432"
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-php_api}
+      POSTGRES_USER: ${DB_USERNAME:-php_api}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      # postgres:18 keeps its data under /var/lib/postgresql/18/docker, so the volume mounts the parent directory.
+      - pgsql-data:/var/lib/postgresql
+      - ./docker/pgsql/create-testing-database.sql:/docker-entrypoint-initdb.d/10-create-testing-database.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgsql-data:

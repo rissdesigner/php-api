@@ -13,7 +13,6 @@ class StatusSeeder extends Seeder
     {
         $table = (new Status)->getTable();
         $hasExtendedColumns = Schema::hasColumn($table, 'color');
-        $allowedLifecycles = $hasExtendedColumns ? $this->allowedLifecycles($table) : null;
 
         foreach ($this->availableStatuses() as $status) {
             $attributes = [
@@ -26,9 +25,7 @@ class StatusSeeder extends Seeder
             if ($hasExtendedColumns) {
                 $attributes['color'] = $status['color'];
                 $attributes['type'] = $status['type'];
-                $attributes['status'] = $allowedLifecycles === null || in_array($status['status'], $allowedLifecycles, true)
-                    ? $status['status']
-                    : 'active';
+                $attributes['status'] = $status['status'];
             }
 
             Status::query()->updateOrCreate(['code' => $status['code']], $attributes);
@@ -51,54 +48,7 @@ class StatusSeeder extends Seeder
             ));
         }
 
-        $allowedTypes = $this->allowedTypes();
-
-        if ($allowedTypes === null) {
-            return $this->statuses();
-        }
-
-        return array_values(array_filter(
-            $this->statuses(),
-            fn (array $status): bool => in_array($status['type'], $allowedTypes, true)
-        ));
-    }
-
-    /**
-     * On MySQL the type column is an ENUM that later migrations widen, so earlier
-     * migrations running this seeder must skip the types the column does not accept yet.
-     *
-     * @return list<string>|null
-     */
-    private function allowedTypes(): ?array
-    {
-        $column = collect(Schema::getColumns((new Status)->getTable()))->firstWhere('name', 'type');
-
-        if (! preg_match('/^enum\((.*)\)$/i', (string) ($column['type'] ?? ''), $matches)) {
-            return null;
-        }
-
-        return str_getcsv($matches[1], ',', "'");
-    }
-
-    /**
-     * The lifecycle column only accepts 'draft' after add_draft_to_statuses_lifecycle, so earlier
-     * migrations running this seeder store those statuses as 'active' until it widens the column.
-     *
-     * @return list<string>|null
-     */
-    private function allowedLifecycles(string $table): ?array
-    {
-        $definition = DB::getDriverName() === 'sqlite'
-            ? (string) DB::table('sqlite_master')->where('type', 'table')->where('name', $table)->value('sql')
-            : (string) (collect(Schema::getColumns($table))->firstWhere('name', 'status')['type'] ?? '');
-
-        if (! preg_match('/(?:^enum|"status" varchar check \("status" in)\s*\(([^)]*)\)/i', $definition, $matches)) {
-            return null;
-        }
-
-        preg_match_all("/'([^']*)'/", $matches[1], $values);
-
-        return $values[1];
+        return $this->statuses();
     }
 
     private function supportsExtendedStatusTypes(): bool

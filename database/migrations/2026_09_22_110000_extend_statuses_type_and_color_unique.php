@@ -12,20 +12,6 @@ return new class extends Migration
     {
         DB::table('statuses')->where('type', 'crm')->update(['type' => 'opportunity']);
 
-        if (DB::getDriverName() === 'mysql') {
-            DB::statement("ALTER TABLE statuses MODIFY COLUMN type ENUM('contact', 'opportunity', 'quote', 'invoice', 'payment') NOT NULL DEFAULT 'contact'");
-        }
-
-        if (DB::getDriverName() === 'sqlite') {
-            Schema::table('statuses', function (Blueprint $table) {
-                $table->dropColumn('type');
-            });
-
-            Schema::table('statuses', function (Blueprint $table) {
-                $table->string('type')->default('contact')->after('color');
-            });
-        }
-
         if ($this->hasUniqueIndex('statuses', ['color'])) {
             Schema::table('statuses', function (Blueprint $table) {
                 $table->dropUnique(['color']);
@@ -74,10 +60,6 @@ return new class extends Migration
             Schema::table('statuses', function (Blueprint $table) {
                 $table->unique('color');
             });
-        }
-
-        if (DB::getDriverName() === 'mysql') {
-            DB::statement("ALTER TABLE statuses MODIFY COLUMN type ENUM('contact', 'crm') NOT NULL DEFAULT 'contact'");
         }
     }
 

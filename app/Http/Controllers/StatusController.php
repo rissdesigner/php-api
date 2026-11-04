@@ -35,7 +35,8 @@ class StatusController extends Controller
         }
 
         $sort = $request->sortColumn();
-        $query->orderBy($sort, $request->sortDirection());
+        // Several statuses share the same order; the id keeps ties and pagination stable on PostgreSQL.
+        $query->orderBy($sort, $request->sortDirection())->orderBy('id');
 
         return StatusResource::collection(
             $query->paginate($request->perPage(), ['*'], 'page', $request->page())

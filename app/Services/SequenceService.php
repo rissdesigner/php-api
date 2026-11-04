@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Enums\SequenceType;
 use App\Models\Sequence;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 class SequenceService
@@ -22,15 +21,13 @@ class SequenceService
                 ->first();
 
             if ($sequence === null) {
-                try {
-                    Sequence::query()->create([
-                        'type' => $sequenceType->value,
-                        'year' => $year,
-                        'last_number' => 0,
-                    ]);
-                } catch (QueryException) {
-                    // Another request created the row first.
-                }
+                // ON CONFLICT DO NOTHING: a failed insert would abort the whole PostgreSQL transaction
+                // when another request creates the row first.
+                Sequence::query()->insertOrIgnore([
+                    'type' => $sequenceType->value,
+                    'year' => $year,
+                    'last_number' => 0,
+                ]);
 
                 $sequence = Sequence::query()
                     ->where('type', $sequenceType->value)

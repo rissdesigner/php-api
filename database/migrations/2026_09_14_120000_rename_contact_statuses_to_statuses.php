@@ -14,8 +14,9 @@ return new class extends Migration
 
         Schema::table('statuses', function (Blueprint $table) {
             $table->string('color', 7)->nullable()->after('priority');
-            $table->enum('type', ['contact', 'crm'])->default('contact')->after('color');
-            $table->enum('status', ['active', 'completed', 'cancel', 'close'])->default('active')->after('type');
+            // Plain strings: StatusType and StatusLifecycle validate the values, so later migrations can add new ones.
+            $table->string('type')->default('contact')->after('color');
+            $table->string('status')->default('active')->after('type');
         });
 
         Schema::table('contacts', function (Blueprint $table) {

@@ -138,6 +138,16 @@ class PaginatedIndexRequest extends FormRequest
     }
 
     /**
+     * Comma-separated ids for integer columns: PostgreSQL rejects comparing them with non-numeric text.
+     *
+     * @return list<string>
+     */
+    protected function integerListFilterRules(): array
+    {
+        return ['sometimes', 'nullable', 'string', 'max:2000', 'regex:/^[\d\s,]+$/'];
+    }
+
+    /**
      * @return list<mixed>
      */
     protected function dateFilterRules(): array

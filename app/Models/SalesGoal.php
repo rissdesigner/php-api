@@ -101,7 +101,7 @@ class SalesGoal extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'slug' => $query->whereLike('sales_goals.slug', '%'.$this->escapeLike((string) $value).'%'),
+                'slug' => $query->whereLikeUnaccent('sales_goals.slug', '%'.$this->escapeLike((string) $value).'%'),
                 'user_id' => $this->constrainExactOrIn($query, 'sales_goals.user_id', (string) $value),
                 'period', 'effective_to' => $this->constrainMonthMatch($query, 'sales_goals.'.$column, (string) $value),
                 'effective_at' => $query->effectiveAt(Carbon::createFromFormat('!Y-m', (string) $value)),
@@ -153,6 +153,6 @@ class SalesGoal extends Model
             return;
         }
 
-        $query->whereRaw('CAST('.$column.' AS CHAR) LIKE ?', ['%'.$this->escapeLike($value).'%']);
+        $query->whereLike($column, '%'.$this->escapeLike($value).'%');
     }
 }

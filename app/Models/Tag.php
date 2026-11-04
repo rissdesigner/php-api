@@ -61,8 +61,8 @@ class Tag extends Model
             match ($column) {
                 'name' => $query->where(function (Builder $inner) use ($value): void {
                     $pattern = '%'.$this->escapeLike((string) $value).'%';
-                    $inner->whereLike('tags.name', $pattern)
-                        ->orWhereLike('tags.name_spanish', $pattern);
+                    $inner->whereLikeUnaccent('tags.name', $pattern)
+                        ->orWhereLikeUnaccent('tags.name_spanish', $pattern);
                 }),
                 'type' => $query->where('tags.type', $value),
                 default => null,

@@ -17,11 +17,8 @@ return new class extends Migration
         'cancelled' => 'EV_CANCELLED',
     ];
 
-    private const STATUS_TYPES = ['contact', 'opportunity', 'quote', 'invoice', 'payment'];
-
     public function up(): void
     {
-        $this->setMysqlStatusTypes([...self::STATUS_TYPES, 'event']);
         (new StatusSeeder)->run();
 
         Schema::table('events', function (Blueprint $table) {
@@ -76,22 +73,6 @@ return new class extends Migration
         });
 
         DB::table('statuses')->where('type', 'event')->delete();
-        $this->setMysqlStatusTypes(self::STATUS_TYPES);
-    }
-
-    /**
-     * statuses.type is an ENUM on MySQL (see extend_statuses_type_and_color_unique).
-     *
-     * @param  list<string>  $types
-     */
-    private function setMysqlStatusTypes(array $types): void
-    {
-        if (DB::getDriverName() !== 'mysql') {
-            return;
-        }
-
-        $values = implode(', ', array_map(fn (string $type): string => "'{$type}'", $types));
-        DB::statement("ALTER TABLE statuses MODIFY COLUMN type ENUM({$values}) NOT NULL DEFAULT 'contact'");
     }
 
     private function backfill(): void
@@ -105,7 +86,7 @@ return new class extends Migration
 
             if ($event->end_at !== null) {
                 $minutes = (int) CarbonImmutable::parse($event->start_at)->diffInMinutes($event->end_at);
-                $duration = $minutes > 0 ? min($minutes, 65535) : null;
+                $duration = $minutes > 0 ? min($minutes, 32767) : null;
             }
 
             DB::table('events')->where('id', $event->id)->update([

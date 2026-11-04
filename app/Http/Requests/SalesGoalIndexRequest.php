@@ -37,7 +37,7 @@ class SalesGoalIndexRequest extends PaginatedIndexRequest
         return [
             'filter.id' => ['sometimes', 'integer', 'min:1'],
             'filter.slug' => ['sometimes', 'string', 'max:255'],
-            'filter.user_id' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'filter.user_id' => $this->integerListFilterRules(),
             'filter.period' => ['sometimes', 'string', 'max:20'],
             'filter.effective_to' => ['sometimes', 'string', 'max:20'],
             'filter.effective_at' => ['sometimes', 'date_format:Y-m'],

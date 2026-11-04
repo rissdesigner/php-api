@@ -70,10 +70,7 @@ trait AppliesListFilters
             return;
         }
 
-        $query->whereRaw(
-            'CAST('.$column.' AS CHAR) LIKE ?',
-            ['%'.$this->escapeLike($normalized).'%']
-        );
+        $query->whereLike($column, '%'.$this->escapeLike($normalized).'%');
     }
 
     /**

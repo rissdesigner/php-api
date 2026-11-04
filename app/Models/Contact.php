@@ -66,17 +66,17 @@ class Contact extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'name', 'slug', 'email', 'job_title', 'tax_id', 'description' => $query->whereLike(
+                'name', 'slug', 'email', 'job_title', 'tax_id', 'description' => $query->whereLikeUnaccent(
                     'contacts.'.$column,
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
                 'user_login' => $query->whereHas(
                     'user',
-                    fn (Builder $user) => $user->whereLike('login', '%'.$this->escapeLike((string) $value).'%')
+                    fn (Builder $user) => $user->whereLikeUnaccent('login', '%'.$this->escapeLike((string) $value).'%')
                 ),
                 'user_name' => $query->whereHas(
                     'user',
-                    fn (Builder $user) => $user->whereLike('name', '%'.$this->escapeLike((string) $value).'%')
+                    fn (Builder $user) => $user->whereLikeUnaccent('name', '%'.$this->escapeLike((string) $value).'%')
                 ),
                 'type', 'language', 'contact_method', 'contact_business_id', 'status_id', 'score', 'user_id' => $this->constrainExactOrIn(
                     $query,
@@ -259,10 +259,10 @@ class Contact extends Model
 
         $query->whereHas('mainAddress', function (Builder $address) use ($like): void {
             $address->where(function (Builder $nested) use ($like): void {
-                $nested->whereLike('city', $like)
-                    ->orWhereLike('line_1', $like)
-                    ->orWhereHas('country', fn (Builder $country) => $country->whereLike('name', $like))
-                    ->orWhereHas('state', fn (Builder $state) => $state->whereLike('name', $like));
+                $nested->whereLikeUnaccent('city', $like)
+                    ->orWhereLikeUnaccent('line_1', $like)
+                    ->orWhereHas('country', fn (Builder $country) => $country->whereLikeUnaccent('name', $like))
+                    ->orWhereHas('state', fn (Builder $state) => $state->whereLikeUnaccent('name', $like));
             });
         });
     }
@@ -276,8 +276,8 @@ class Contact extends Model
 
         $query->whereHas('mainPhone', function (Builder $phone) use ($like): void {
             $phone->where(function (Builder $nested) use ($like): void {
-                $nested->whereLike('phone', $like)
-                    ->orWhereHas('country', fn (Builder $country) => $country->whereLike('calling_code', $like));
+                $nested->whereLikeUnaccent('phone', $like)
+                    ->orWhereHas('country', fn (Builder $country) => $country->whereLikeUnaccent('calling_code', $like));
             });
         });
     }
@@ -289,7 +289,7 @@ class Contact extends Model
     {
         $query->whereHas(
             'company',
-            fn (Builder $company) => $company->whereLike('name', '%'.$this->escapeLike($value).'%')
+            fn (Builder $company) => $company->whereLikeUnaccent('name', '%'.$this->escapeLike($value).'%')
         );
     }
 

@@ -1,59 +1,92 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# php-api
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+REST API for the Next.js frontend, built with [Laravel 12](https://laravel.com/docs/12.x) (PHP 8.2) and PostgreSQL. Authentication uses [Laravel Sanctum](https://laravel.com/docs/12.x/sanctum) API tokens.
 
-## About Laravel
+## Requirements
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.2+ with the `pdo_pgsql` extension (`php -m | grep pdo_pgsql`)
+- [Composer](https://getcomposer.org)
+- [Laravel Valet](https://laravel.com/docs/12.x/valet)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Installation
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### 1. Install dependencies
 
-## Learning Laravel
+```bash
+composer install
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+### 2. Configure the environment
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```bash
+cp .env.example .env
+php artisan key:generate
+```
 
-## Laravel Sponsors
+In `.env`, set `DB_PASSWORD` (required by the database container) and check that `APP_URL` matches the Valet URL.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+### 3. Start the database (Docker)
 
-### Premium Partners
+The PostgreSQL instance is defined in [compose.yaml](compose.yaml) and reads `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` from `.env`. It listens on `127.0.0.1:5433` so it does not conflict with a local PostgreSQL on port 5432.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+```bash
+docker compose up -d
+docker compose ps   # wait until the pgsql service is "healthy"
+```
 
-## Contributing
+The database, the user and the `php_api_testing` database used by the tests are created on the first start only. If you change those values later, recreate the volume.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Useful commands:
 
-## Code of Conduct
+```bash
+docker compose stop                                   # stop the container, keep the data
+docker compose exec pgsql psql -U php_api -d php_api  # open a psql shell
+docker compose down -v                                # remove the container AND its data volume
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### 4. Run the migrations and seeders
 
-## Security Vulnerabilities
+```bash
+php artisan migrate
+php artisan db:seed
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+php artisan migrate:fresh --seed
+```
 
-## License
+The seeders load catalogs, demo CRM data and an admin user (login `admin`, password `admin`).
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### 5. Link the public storage
+
+Attachments and profile images are stored on the `public` disk:
+
+```bash
+php artisan storage:link
+```
+
+## Serving with Valet
+
+From the project root:
+
+```bash
+valet link php-api
+valet links          # confirm the site is registered
+```
+
+The API is now available at `http://php-api.test`. If the parent directory is already parked with `valet park`, the link is not needed.
+
+For HTTPS, run `valet secure php-api` and change `APP_URL` to `https://php-api.test`.
+
+## Optional services
+
+| Variable            | Used for                              |
+| ------------------- | ------------------------------------- |
+| `ANTHROPIC_API_KEY` | AI-generated contact summaries        |
+| `BANXICO_TOKEN`     | Exchange rates from the Banxico API   |
+
+## Tests and code style
+
+```bash
+php artisan test     # runs on the php_api_testing database, the pgsql container must be running
+vendor/bin/pint
+```

@@ -53,7 +53,7 @@ class SalesGoalPayment extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'slug' => $query->whereLike('sales_goal_payments.slug', '%'.addcslashes((string) $value, '\\%_').'%'),
+                'slug' => $query->whereLikeUnaccent('sales_goal_payments.slug', '%'.addcslashes((string) $value, '\\%_').'%'),
                 'period' => $query->whereDate('sales_goal_payments.period', $value.'-01'),
                 default => null,
             };

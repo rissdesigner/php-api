@@ -27,7 +27,7 @@ class ContactBusinessController extends Controller
         }
 
         if (isset($filters['name'])) {
-            $query->whereLike('name', '%'.$filters['name'].'%');
+            $query->whereLikeUnaccent('name', '%'.$filters['name'].'%');
         }
 
         $sort = $request->sortColumn();

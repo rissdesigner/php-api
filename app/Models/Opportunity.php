@@ -115,20 +115,20 @@ class Opportunity extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'name', 'slug' => $query->whereLike(
+                'name', 'slug' => $query->whereLikeUnaccent(
                     'opportunities.'.$column,
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
                 'sale_slug' => $query->whereHas(
                     'sale',
-                    fn (Builder $sale) => $sale->whereLike(
+                    fn (Builder $sale) => $sale->whereLikeUnaccent(
                         'sales.slug',
                         '%'.$this->escapeLike((string) $value).'%'
                     )
                 ),
                 'contact_name' => $query->whereHas(
                     'contact',
-                    fn (Builder $contact) => $contact->whereLike(
+                    fn (Builder $contact) => $contact->whereLikeUnaccent(
                         'contacts.name',
                         '%'.$this->escapeLike((string) $value).'%'
                     )
@@ -174,10 +174,7 @@ class Opportunity extends Model
             return;
         }
 
-        $query->whereRaw(
-            'CAST(opportunities.amount AS CHAR) LIKE ?',
-            ['%'.$this->escapeLike($normalized).'%']
-        );
+        $query->whereLike('opportunities.amount', '%'.$this->escapeLike($normalized).'%');
     }
 
     /**

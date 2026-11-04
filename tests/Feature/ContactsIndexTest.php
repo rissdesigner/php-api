@@ -90,6 +90,32 @@ class ContactsIndexTest extends TestCase
         $byEmail->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.email', 'bob@example.com');
     }
 
+    public function test_contacts_filter_name_ignores_accents_and_case(): void
+    {
+        $auth = User::factory()->create(['role' => 'admin']);
+        Contact::factory()->create(['user_id' => $auth->id, 'name' => 'José Pérez']);
+        Contact::factory()->create(['user_id' => $auth->id, 'name' => 'Bob Smith']);
+        $token = $auth->createToken('api')->plainTextToken;
+
+        foreach (['jose perez', 'JOSÉ', 'pérez'] as $search) {
+            $this->withToken($token)->getJson('/api/contacts?filter[name]='.urlencode($search))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.name', 'José Pérez');
+        }
+    }
+
+    public function test_contacts_reject_non_numeric_id_list_filters(): void
+    {
+        $auth = User::factory()->create(['role' => 'admin']);
+        $token = $auth->createToken('api')->plainTextToken;
+
+        $this->withToken($token)->getJson('/api/contacts?filter[status_id]=abc')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('filter.status_id');
+        $this->withToken($token)->getJson('/api/contacts?filter[status_id]=1, 2')->assertOk();
+    }
+
     public function test_contacts_filter_type_is_exact(): void
     {
         $auth = User::factory()->create(['role' => 'admin']);

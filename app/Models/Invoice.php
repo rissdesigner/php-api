@@ -206,27 +206,27 @@ class Invoice extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'slug' => $query->whereLike(
+                'slug' => $query->whereLikeUnaccent(
                     'invoices.slug',
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
                 'contact_name' => $query->whereHas(
                     'contact',
-                    fn (Builder $contact) => $contact->whereLike(
+                    fn (Builder $contact) => $contact->whereLikeUnaccent(
                         'contacts.name',
                         '%'.$this->escapeLike((string) $value).'%'
                     )
                 ),
                 'sale_slug' => $query->whereHas(
                     'sale',
-                    fn (Builder $sale) => $sale->whereLike(
+                    fn (Builder $sale) => $sale->whereLikeUnaccent(
                         'sales.slug',
                         '%'.$this->escapeLike((string) $value).'%'
                     )
                 ),
                 'quote_slug' => $query->whereHas(
                     'quote',
-                    fn (Builder $quote) => $quote->whereLike(
+                    fn (Builder $quote) => $quote->whereLikeUnaccent(
                         'quotes.slug',
                         '%'.$this->escapeLike((string) $value).'%'
                     )

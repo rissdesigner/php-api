@@ -32,6 +32,15 @@ class DetailEndpointsTest extends TestCase
         $this->withToken($token)->getJson('/api/user/999')->assertNotFound();
     }
 
+    public function test_detail_routes_return_not_found_for_non_numeric_ids(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+        $token = $user->createToken('api')->plainTextToken;
+
+        $this->withToken($token)->getJson('/api/contact/abc')->assertNotFound();
+        $this->withToken($token)->getJson('/api/user/abc')->assertNotFound();
+    }
+
     public function test_contact_detail_returns_relations_as_arrays(): void
     {
         $user = User::factory()->create(['login' => 'owner', 'name' => 'Owner', 'role' => 'admin']);

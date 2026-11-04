@@ -72,6 +72,28 @@ class UsersCrudTest extends TestCase
             ->assertJsonValidationErrors(['login', 'email']);
     }
 
+    public function test_it_rejects_login_and_email_that_differ_only_in_case(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        User::factory()->create(['login' => 'ada', 'email' => 'ada@example.com']);
+
+        $this->actingAsApi($actor)
+            ->postJson('/api/user', [...$this->userPayload(), 'login' => 'ADA', 'email' => 'Ada@Example.com'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['login', 'email']);
+    }
+
+    public function test_it_stores_login_and_email_in_lowercase(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAsApi($actor)
+            ->postJson('/api/user', [...$this->userPayload(), 'login' => ' Ada ', 'email' => 'Ada@Example.com'])
+            ->assertCreated()
+            ->assertJsonPath('data.login', 'ada')
+            ->assertJsonPath('data.email', 'ada@example.com');
+    }
+
     public function test_it_rejects_unknown_profile_and_permission_ids(): void
     {
         $actor = User::factory()->create(['role' => 'admin']);

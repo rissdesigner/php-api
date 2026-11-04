@@ -29,7 +29,8 @@ return new class extends Migration
         });
 
         DB::table('events')->whereNotNull('duration_seconds')->update([
-            'duration_minutes' => DB::raw('CASE WHEN duration_seconds > 3932100 THEN 65535 ELSE ROUND(duration_seconds / 60) END'),
+            // smallint on PostgreSQL has no unsigned range, so the cap is 32767.
+            'duration_minutes' => DB::raw('LEAST(ROUND(duration_seconds / 60.0), 32767)'),
         ]);
 
         Schema::table('events', function (Blueprint $table) {

@@ -58,7 +58,7 @@ class ContactLog extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'name', 'description', 'comment' => $query->whereLike(
+                'name', 'description', 'comment' => $query->whereLikeUnaccent(
                     'contact_logs.'.$column,
                     '%'.$this->escapeLike((string) $value).'%'
                 ),

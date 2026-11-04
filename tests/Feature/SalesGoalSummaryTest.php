@@ -333,8 +333,9 @@ class SalesGoalSummaryTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.total', 2);
 
-        $this->api()->postJson('/api/sales-goal/close', ['period' => '2026-10'])
-            ->assertCreated();
+        $paymentId = $this->api()->postJson('/api/sales-goal/close', ['period' => '2026-10'])
+            ->assertCreated()
+            ->json('data.id');
         $this->createOpportunity($this->seller, 'OPP_PROPOSAL', '2026-10-07 10:00:00');
 
         $metrics = collect($this->summary(['user_id' => $this->seller->id, 'period' => '2026-10'])
@@ -346,7 +347,7 @@ class SalesGoalSummaryTest extends TestCase
         $listings = ['contacts' => 'contacts', 'events' => 'events', 'opportunities' => 'opportunities', 'quotes' => 'quotes', 'paid_invoices' => 'invoices'];
 
         foreach ($metrics as $metric => $row) {
-            $this->assertSame(['sales_goal_payment' => '1:'.$this->seller->id], $row['list_filter'], $metric);
+            $this->assertSame(['sales_goal_payment' => $paymentId.':'.$this->seller->id], $row['list_filter'], $metric);
             $this->api()->getJson("/api/{$listings[$metric]}?".http_build_query(['filter' => $row['list_filter']]))
                 ->assertOk()
                 ->assertJsonPath('meta.total', $row['records']);
@@ -360,7 +361,7 @@ class SalesGoalSummaryTest extends TestCase
     {
         $this->createGoal($this->seller, '2026-10', ['opportunities' => [2, 100]]);
         $applied = $this->createOpportunity($this->seller, 'OPP_PROPOSAL', '2026-10-02 10:00:00');
-        $this->api()->postJson('/api/sales-goal/close', ['period' => '2026-10'])->assertCreated();
+        $paymentId = $this->api()->postJson('/api/sales-goal/close', ['period' => '2026-10'])->assertCreated()->json('data.id');
 
         $stored = SalesGoalPaymentMetric::query()->get()->keyBy(fn (SalesGoalPaymentMetric $metric): string => $metric->metric->value);
         $this->assertCount(5, $stored);
@@ -372,7 +373,7 @@ class SalesGoalSummaryTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.sellers.0.state', 'closed')
             ->assertJsonPath('data.sellers.0.metrics.0.records', 1)
-            ->assertJsonPath('data.sellers.0.metrics.0.list_filter', ['sales_goal_payment' => '1:'.$this->seller->id]);
+            ->assertJsonPath('data.sellers.0.metrics.0.list_filter', ['sales_goal_payment' => $paymentId.':'.$this->seller->id]);
         $this->summary(['user_id' => $this->seller->id, 'period' => '2026-11'])
             ->assertOk()
             ->assertJsonPath('data.sellers.0.state', 'open')

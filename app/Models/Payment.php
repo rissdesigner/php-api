@@ -107,18 +107,18 @@ class Payment extends Model
             match ($column) {
                 'contact_name' => $query->whereHas(
                     'contact',
-                    fn (Builder $contact) => $contact->whereLike(
+                    fn (Builder $contact) => $contact->whereLikeUnaccent(
                         'contacts.name',
                         '%'.$this->escapeLike((string) $value).'%'
                     )
                 ),
-                'slug' => $query->whereLike(
+                'slug' => $query->whereLikeUnaccent(
                     'payments.slug',
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
                 'invoice_slug' => $query->whereHas(
                     'invoice',
-                    fn (Builder $invoice) => $invoice->whereLike(
+                    fn (Builder $invoice) => $invoice->whereLikeUnaccent(
                         'invoices.slug',
                         '%'.$this->escapeLike((string) $value).'%'
                     )

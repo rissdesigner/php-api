@@ -24,7 +24,7 @@ class AuthController extends Controller
 
         $user = $isEmail
             ? User::query()->whereRaw('LOWER(email) = ?', [mb_strtolower($identifier)])->first()
-            : User::query()->where('login', $identifier)->first();
+            : User::query()->where('login', mb_strtolower($identifier))->first();
 
         if ($isEmail && $user && $user->email_verified_at === null) {
             return response()->json(['message' => __('Email is not verified.')], 403);

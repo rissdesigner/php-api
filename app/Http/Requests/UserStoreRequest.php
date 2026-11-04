@@ -11,7 +11,7 @@ use Illuminate\Validation\Validator;
 
 class UserStoreRequest extends FormRequest
 {
-    use ValidatesAddressPayload;
+    use NormalizesUserIdentifiers, ValidatesAddressPayload;
 
     public function authorize(): bool
     {

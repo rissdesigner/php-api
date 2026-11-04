@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Services\Llm\AnthropicLlmClient;
 use App\Services\Llm\LlmClient;
 use App\Services\Llm\OpenAiLlmClient;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 use Laravel\Sanctum\Sanctum;
@@ -44,6 +46,34 @@ class AppServiceProvider extends ServiceProvider
             $lastActive = $accessToken->last_used_at ?? $accessToken->created_at;
 
             return $lastActive->gt(now()->subHours($idleHours));
+        });
+
+        // PostgreSQL fails when an integer id is compared with text, so non-numeric ids get a 404 before reaching the query.
+        Route::patterns(array_fill_keys([
+            'attachment', 'contact', 'event', 'invoice', 'log', 'opportunity', 'payment', 'permission',
+            'profile', 'quote', 'sale', 'salesGoal', 'salesGoalPayment', 'status', 'user',
+        ], '[0-9]+'));
+
+        $this->registerUnaccentLike();
+    }
+
+    /**
+     * Case and accent insensitive LIKE, as MySQL's utf8mb4_unicode_ci compared. Requires the unaccent extension.
+     */
+    private function registerUnaccentLike(): void
+    {
+        Builder::macro('whereLikeUnaccent', function (string $column, string $value, string $boolean = 'and'): Builder {
+            /** @var Builder $this */
+            return $this->whereRaw(
+                'unaccent('.$this->getGrammar()->wrap($column).'::text) ilike unaccent(?)',
+                [$value],
+                $boolean
+            );
+        });
+
+        Builder::macro('orWhereLikeUnaccent', function (string $column, string $value): Builder {
+            /** @var Builder $this */
+            return $this->whereLikeUnaccent($column, $value, 'or');
         });
     }
 }

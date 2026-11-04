@@ -35,7 +35,7 @@ class Profile extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'slug', 'name', 'description' => $query->whereLike(
+                'slug', 'name', 'description' => $query->whereLikeUnaccent(
                     'profiles.'.$column,
                     '%'.$this->escapeLike((string) $value).'%'
                 ),

@@ -77,7 +77,7 @@ class User extends Authenticatable
         foreach ($filters as $column => $value) {
             match ($column) {
                 'login', 'role' => $this->constrainExactOrIn($query, 'users.'.$column, (string) $value),
-                'name', 'email', 'job_title' => $query->whereLike(
+                'name', 'email', 'job_title' => $query->whereLikeUnaccent(
                     'users.'.$column,
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
@@ -180,10 +180,10 @@ class User extends Authenticatable
 
         $query->whereHas('address', function (Builder $address) use ($like): void {
             $address->where(function (Builder $nested) use ($like): void {
-                $nested->whereLike('city', $like)
-                    ->orWhereLike('line_1', $like)
-                    ->orWhereHas('country', fn (Builder $country) => $country->whereLike('name', $like))
-                    ->orWhereHas('state', fn (Builder $state) => $state->whereLike('name', $like));
+                $nested->whereLikeUnaccent('city', $like)
+                    ->orWhereLikeUnaccent('line_1', $like)
+                    ->orWhereHas('country', fn (Builder $country) => $country->whereLikeUnaccent('name', $like))
+                    ->orWhereHas('state', fn (Builder $state) => $state->whereLikeUnaccent('name', $like));
             });
         });
     }

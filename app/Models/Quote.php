@@ -120,27 +120,27 @@ class Quote extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'slug' => $query->whereLike(
+                'slug' => $query->whereLikeUnaccent(
                     'quotes.slug',
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
                 'sale_slug' => $query->whereHas(
                     'sale',
-                    fn (Builder $sale) => $sale->whereLike(
+                    fn (Builder $sale) => $sale->whereLikeUnaccent(
                         'sales.slug',
                         '%'.$this->escapeLike((string) $value).'%'
                     )
                 ),
                 'contact_name' => $query->whereHas(
                     'contact',
-                    fn (Builder $contact) => $contact->whereLike(
+                    fn (Builder $contact) => $contact->whereLikeUnaccent(
                         'contacts.name',
                         '%'.$this->escapeLike((string) $value).'%'
                     )
                 ),
                 'parent_quote_slug' => $query->whereHas(
                     'parentQuote',
-                    fn (Builder $parent) => $parent->whereLike(
+                    fn (Builder $parent) => $parent->whereLikeUnaccent(
                         $parent->qualifyColumn('slug'),
                         '%'.$this->escapeLike((string) $value).'%'
                     )

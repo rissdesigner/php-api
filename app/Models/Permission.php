@@ -35,11 +35,11 @@ class Permission extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'group' => $query->whereLike(
+                'group' => $query->whereLikeUnaccent(
                     $this->localizedGroupColumn($language),
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
-                'name', 'description' => $query->whereLike(
+                'name', 'description' => $query->whereLikeUnaccent(
                     $this->localizedPermissionColumn($language, $column),
                     '%'.$this->escapeLike((string) $value).'%'
                 ),

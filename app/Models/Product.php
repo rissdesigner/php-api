@@ -54,7 +54,7 @@ class Product extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'name' => $query->whereLike(
+                'name' => $query->whereLikeUnaccent(
                     'products.name',
                     '%'.$this->escapeLike((string) $value).'%'
                 ),

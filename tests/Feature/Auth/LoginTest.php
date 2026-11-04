@@ -28,6 +28,15 @@ class LoginTest extends TestCase
         ])->assertUnauthorized();
     }
 
+    public function test_login_ignores_the_case_of_the_login(): void
+    {
+        $user = User::factory()->create(['login' => 'jane', 'password' => 'test']);
+
+        $this->postJson('/api/login', ['login' => 'JANE', 'password' => 'test'])
+            ->assertOk()
+            ->assertJsonPath('user.id', $user->id);
+    }
+
     public function test_login_returns_token_and_user(): void
     {
         $user = User::factory()->create([

@@ -12,7 +12,7 @@ use Illuminate\Validation\Validator;
 
 class UserUpdateRequest extends FormRequest
 {
-    use ValidatesAddressPayload;
+    use NormalizesUserIdentifiers, ValidatesAddressPayload;
 
     public function authorize(): bool
     {

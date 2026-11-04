@@ -151,7 +151,7 @@ class Event extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'name', 'slug', 'location' => $query->whereLike(
+                'name', 'slug', 'location' => $query->whereLikeUnaccent(
                     'events.'.$column,
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
@@ -163,7 +163,7 @@ class Event extends Model
                 ),
                 'contact_name' => $query->whereHas(
                     'contact',
-                    fn (Builder $contact) => $contact->whereLike(
+                    fn (Builder $contact) => $contact->whereLikeUnaccent(
                         'contacts.name',
                         '%'.$this->escapeLike((string) $value).'%'
                     )
