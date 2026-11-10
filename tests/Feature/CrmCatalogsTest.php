@@ -14,10 +14,10 @@ class CrmCatalogsTest extends TestCase
 
     public function test_catalog_routes_require_authentication(): void
     {
-        $this->getJson('/api/currencies')->assertUnauthorized();
-        $this->getJson('/api/products')->assertUnauthorized();
-        $this->getJson('/api/taxes')->assertUnauthorized();
-        $this->getJson('/api/lost-reasons')->assertUnauthorized();
+        $this->getJson('/api/catalogs/currencies')->assertUnauthorized();
+        $this->getJson('/api/catalogs/products')->assertUnauthorized();
+        $this->getJson('/api/catalogs/taxes')->assertUnauthorized();
+        $this->getJson('/api/catalogs/lost-reasons')->assertUnauthorized();
     }
 
     public function test_catalog_routes_require_permission(): void
@@ -25,7 +25,7 @@ class CrmCatalogsTest extends TestCase
         $user = User::factory()->create(['role' => 'user']);
 
         $this->withToken($user->createToken('api')->plainTextToken)
-            ->getJson('/api/currencies')
+            ->getJson('/api/catalogs/currencies')
             ->assertForbidden();
     }
 
@@ -34,7 +34,7 @@ class CrmCatalogsTest extends TestCase
         $user = User::factory()->create(['role' => 'admin']);
 
         $this->withToken($user->createToken('api')->plainTextToken)
-            ->getJson('/api/currencies')
+            ->getJson('/api/catalogs/currencies')
             ->assertOk()
             ->assertJsonStructure(['data' => [['id', 'slug', 'name', 'rate']]]);
     }
@@ -63,7 +63,7 @@ class CrmCatalogsTest extends TestCase
         ]);
 
         $response = $this->withToken($user->createToken('api')->plainTextToken)
-            ->getJson('/api/products?filter[name]=Alpha');
+            ->getJson('/api/catalogs/products?filter[name]=Alpha');
 
         $response->assertOk()->assertJsonCount(1, 'data');
         $this->assertSame('Alpha Consulting', $response->json('data.0.name'));
@@ -74,12 +74,12 @@ class CrmCatalogsTest extends TestCase
         $user = User::factory()->create(['role' => 'admin']);
 
         $this->withToken($user->createToken('api')->plainTextToken)
-            ->getJson('/api/taxes')
+            ->getJson('/api/catalogs/taxes')
             ->assertOk()
             ->assertJsonStructure(['data' => [['id', 'slug', 'name', 'rate']]]);
 
         $this->withToken($user->createToken('api')->plainTextToken)
-            ->getJson('/api/lost-reasons')
+            ->getJson('/api/catalogs/lost-reasons')
             ->assertOk()
             ->assertJsonStructure(['data' => [['id', 'code', 'name', 'name_spanish']]]);
     }

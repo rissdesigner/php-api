@@ -14,8 +14,8 @@ class LocationCatalogsTest extends TestCase
 
     public function test_location_catalog_routes_require_authentication(): void
     {
-        $this->getJson('/api/countries')->assertUnauthorized();
-        $this->getJson('/api/states')->assertUnauthorized();
+        $this->getJson('/api/catalogs/countries')->assertUnauthorized();
+        $this->getJson('/api/catalogs/states')->assertUnauthorized();
     }
 
     public function test_it_lists_countries_ordered_by_name_without_pagination(): void
@@ -23,7 +23,7 @@ class LocationCatalogsTest extends TestCase
         $user = User::factory()->create(['role' => 'admin']);
 
         $response = $this->withToken($user->createToken('api')->plainTextToken)
-            ->getJson('/api/countries')
+            ->getJson('/api/catalogs/countries')
             ->assertOk()
             ->assertJsonMissingPath('meta')
             ->assertJsonMissingPath('links');
@@ -44,7 +44,7 @@ class LocationCatalogsTest extends TestCase
 
         $ids = collect(
             $this->withToken($user->createToken('api')->plainTextToken)
-                ->getJson('/api/countries')
+                ->getJson('/api/catalogs/countries')
                 ->assertOk()
                 ->json('data')
         )->pluck('id');
@@ -57,7 +57,7 @@ class LocationCatalogsTest extends TestCase
         $user = User::factory()->create(['role' => 'admin']);
 
         $this->withToken($user->createToken('api')->plainTextToken)
-            ->getJson('/api/states')
+            ->getJson('/api/catalogs/states')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['filter.country_id']);
     }
@@ -72,7 +72,7 @@ class LocationCatalogsTest extends TestCase
         State::factory()->create(['country_id' => $usa->id, 'name' => 'Texas']);
 
         $response = $this->withToken($user->createToken('api')->plainTextToken)
-            ->getJson('/api/states?filter[country_id]='.$mexico->id)
+            ->getJson('/api/catalogs/states?filter[country_id]='.$mexico->id)
             ->assertOk()
             ->assertJsonMissingPath('meta');
 
@@ -98,7 +98,7 @@ class LocationCatalogsTest extends TestCase
 
         $ids = collect(
             $this->withToken($user->createToken('api')->plainTextToken)
-                ->getJson('/api/states?filter[country_id]='.$mexico->id)
+                ->getJson('/api/catalogs/states?filter[country_id]='.$mexico->id)
                 ->assertOk()
                 ->json('data')
         )->pluck('id');

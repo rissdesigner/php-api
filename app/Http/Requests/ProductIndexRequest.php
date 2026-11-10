@@ -2,32 +2,42 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\Enums\ProductType;
+use Illuminate\Validation\Rule;
 
-class ProductIndexRequest extends FormRequest
+class ProductIndexRequest extends PaginatedIndexRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     /**
-     * @return array<string, mixed>
+     * @return list<string>
      */
-    public function rules(): array
+    protected function allowedColumns(): array
     {
         return [
-            'filter.name' => ['sometimes', 'string', 'max:255'],
+            'id',
+            'type',
+            'name',
+            'slug',
+            'price_unit',
+            'currency_id',
+            'created_at',
+            'updated_at',
         ];
     }
 
+    protected function defaultSort(): string
+    {
+        return 'name';
+    }
+
     /**
      * @return array<string, mixed>
      */
-    public function filters(): array
+    protected function filterFieldRules(): array
     {
-        return collect($this->input('filter', []))
-            ->reject(fn (mixed $value): bool => $value === null || $value === '')
-            ->all();
+        return [
+            'filter.name' => ['sometimes', 'string', 'max:255'],
+            'filter.slug' => ['sometimes', 'string', 'max:255'],
+            'filter.type' => ['sometimes', Rule::enum(ProductType::class)],
+        ];
     }
 }

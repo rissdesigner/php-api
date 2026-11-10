@@ -22,6 +22,7 @@ class ProductResource extends JsonResource
             'price_unit' => $this->price_unit,
             'currency' => new CurrencyResource($this->whenLoaded('currency')),
             'taxes' => TaxResource::collection($this->whenLoaded('taxes')),
+            'tags' => TagResource::collection($this->whenLoaded('tags')),
         ];
     }
 }

@@ -8,6 +8,7 @@ use App\Enums\TagType;
 use App\Models\Contact;
 use App\Models\Invoice;
 use App\Models\Opportunity;
+use App\Models\Product;
 use App\Models\Quote;
 use App\Models\Sale;
 use App\Models\Status;
@@ -232,7 +233,7 @@ class OpportunityService
     /**
      * @param  list<mixed>  $names
      */
-    public function syncTags(Contact|Opportunity $owner, array $names, User $actor, TagType $type): void
+    public function syncTags(Contact|Opportunity|Product $owner, array $names, User $actor, TagType $type): void
     {
         $ids = [];
 

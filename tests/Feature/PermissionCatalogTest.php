@@ -75,11 +75,13 @@ class PermissionCatalogTest extends TestCase
                 ->where('uri', 'statuses/{statusType}')
                 ->count()
         );
+        $this->assertTrue(Permission::query()->where('slug', 'MANAGE_PRODUCTS')->exists());
+        $this->assertFalse(Permission::query()->where('slug', 'GET_COUNTRIES')->exists());
         $this->assertTrue(
             PermissionRoute::query()
                 ->where('method', 'GET')
-                ->where('uri', 'currencies')
-                ->whereHas('permission', fn ($query) => $query->where('slug', 'GET_COUNTRIES'))
+                ->where('uri', 'catalogs/currencies')
+                ->whereHas('permission', fn ($query) => $query->where('slug', 'GET_QUOTES'))
                 ->exists()
         );
     }

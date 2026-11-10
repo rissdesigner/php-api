@@ -20,6 +20,7 @@ class PermissionCatalogSeeder extends Seeder
         }
 
         PermissionRoute::query()->whereNotIn('id', $keptRouteIds ?: [0])->delete();
+        Permission::query()->where('slug', 'GET_COUNTRIES')->delete();
         $this->syncAdminProfile();
     }
 
@@ -131,21 +132,21 @@ class PermissionCatalogSeeder extends Seeder
             'sort_order' => 1,
             'permissions' => [
                 $this->permission(
-                    'GET_COUNTRIES',
-                    'View catalogs',
-                    'Ver catálogos',
-                    'View countries, states, contact businesses, CRM catalogs and statuses.',
-                    'Ver países, estados, giros, catálogos CRM y estatus.',
+                    'MANAGE_PRODUCTS',
+                    'Manage products',
+                    'Administrar productos',
+                    'Create, view, update and delete products.',
+                    'Crear, consultar, editar y eliminar productos.',
                     1,
                     [
-                        $this->route('GET', 'countries'),
-                        $this->route('GET', 'states'),
-                        $this->route('GET', 'contact-businesses'),
-                        $this->route('GET', 'currencies'),
                         $this->route('GET', 'products'),
-                        $this->route('GET', 'taxes'),
-                        $this->route('GET', 'lost-reasons'),
-                        $this->route('GET', 'statuses/{statusType}'),
+                        $this->route('GET', 'product/{product}'),
+                        $this->route('POST', 'product'),
+                        $this->route('PUT', 'product/{product}'),
+                        $this->route('DELETE', 'product/{product}'),
+                        $this->route('GET', 'tags'),
+                        $this->route('GET', 'catalogs/currencies'),
+                        $this->route('GET', 'catalogs/taxes'),
                     ]
                 ),
 
@@ -175,6 +176,9 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'contacts'),
                         $this->route('GET', 'statuses/{statusType}'),
                         $this->route('GET', 'tags'),
+                        $this->route('GET', 'catalogs/countries'),
+                        $this->route('GET', 'catalogs/states'),
+                        $this->route('GET', 'catalogs/contact-businesses'),
                     ]
                 ),
                 $this->permission(
@@ -196,6 +200,9 @@ class PermissionCatalogSeeder extends Seeder
                     [
                         $this->route('GET', 'contact/{contact}'),
                         $this->route('GET', 'tags'),
+                        $this->route('GET', 'catalogs/countries'),
+                        $this->route('GET', 'catalogs/states'),
+                        $this->route('GET', 'catalogs/contact-businesses'),
                     ]
                 ),
                 $this->permission(
@@ -205,7 +212,12 @@ class PermissionCatalogSeeder extends Seeder
                     'Create a contact or customer.',
                     'Crear un contacto o cliente.',
                     4,
-                    [$this->route('POST', 'contact')]
+                    [
+                        $this->route('POST', 'contact'),
+                        $this->route('GET', 'catalogs/countries'),
+                        $this->route('GET', 'catalogs/states'),
+                        $this->route('GET', 'catalogs/contact-businesses'),
+                    ]
                 ),
                 $this->permission(
                     'PUT_CONTACT_ID',
@@ -219,6 +231,9 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('POST', 'contact/{contact}/image'),
                         $this->route('DELETE', 'contact/{contact}/image'),
                         $this->route('POST', 'contact/{contact}/status'),
+                        $this->route('GET', 'catalogs/countries'),
+                        $this->route('GET', 'catalogs/states'),
+                        $this->route('GET', 'catalogs/contact-businesses'),
                     ]
                 ),
                 $this->permission(
@@ -345,6 +360,8 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'sale/{sale}'),
                         $this->route('GET', 'statuses/{statusType}'),
                         $this->route('GET', 'tags'),
+                        $this->route('GET', 'catalogs/currencies'),
+                        $this->route('GET', 'catalogs/lost-reasons'),
                     ]
                 ),
                 $this->permission(
@@ -354,7 +371,11 @@ class PermissionCatalogSeeder extends Seeder
                     'Create an opportunity.',
                     'Crear una oportunidad.',
                     2,
-                    [$this->route('POST', 'opportunity')]
+                    [
+                        $this->route('POST', 'opportunity'),
+                        $this->route('GET', 'catalogs/currencies'),
+                        $this->route('GET', 'catalogs/lost-reasons'),
+                    ]
                 ),
                 $this->permission(
                     'PUT_OPPORTUNITY_ID',
@@ -366,6 +387,8 @@ class PermissionCatalogSeeder extends Seeder
                     [
                         $this->route('PUT', 'opportunity/{opportunity}'),
                         $this->route('POST', 'opportunity/{opportunity}/status'),
+                        $this->route('GET', 'catalogs/currencies'),
+                        $this->route('GET', 'catalogs/lost-reasons'),
                     ]
                 ),
                 $this->permission(
@@ -458,6 +481,9 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'quote/{quote}'),
                         $this->route('GET', 'sale/{sale}'),
                         $this->route('GET', 'statuses/{statusType}'),
+                        $this->route('GET', 'catalogs/currencies'),
+                        $this->route('GET', 'catalogs/products'),
+                        $this->route('GET', 'catalogs/taxes'),
                     ]
                 ),
                 $this->permission(
@@ -467,7 +493,12 @@ class PermissionCatalogSeeder extends Seeder
                     'Create a quote.',
                     'Crear una cotización.',
                     2,
-                    [$this->route('POST', 'quote')]
+                    [
+                        $this->route('POST', 'quote'),
+                        $this->route('GET', 'catalogs/currencies'),
+                        $this->route('GET', 'catalogs/products'),
+                        $this->route('GET', 'catalogs/taxes'),
+                    ]
                 ),
                 $this->permission(
                     'PUT_QUOTE_ID',
@@ -476,7 +507,12 @@ class PermissionCatalogSeeder extends Seeder
                     'Update a quote.',
                     'Editar una cotización.',
                     3,
-                    [$this->route('PUT', 'quote/{quote}')]
+                    [
+                        $this->route('PUT', 'quote/{quote}'),
+                        $this->route('GET', 'catalogs/currencies'),
+                        $this->route('GET', 'catalogs/products'),
+                        $this->route('GET', 'catalogs/taxes'),
+                    ]
                 ),
                 $this->permission(
                     'DELETE_QUOTE_ID',
@@ -541,6 +577,9 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'invoice/{invoice}'),
                         $this->route('GET', 'sale/{sale}'),
                         $this->route('GET', 'statuses/{statusType}'),
+                        $this->route('GET', 'catalogs/currencies'),
+                        $this->route('GET', 'catalogs/products'),
+                        $this->route('GET', 'catalogs/taxes'),
                     ]
                 ),
                 $this->permission(
@@ -550,7 +589,12 @@ class PermissionCatalogSeeder extends Seeder
                     'Create an invoice.',
                     'Crear una factura.',
                     2,
-                    [$this->route('POST', 'invoice')]
+                    [
+                        $this->route('POST', 'invoice'),
+                        $this->route('GET', 'catalogs/currencies'),
+                        $this->route('GET', 'catalogs/products'),
+                        $this->route('GET', 'catalogs/taxes'),
+                    ]
                 ),
                 $this->permission(
                     'PUT_INVOICE_ID',
@@ -563,6 +607,9 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('PUT', 'invoice/{invoice}'),
                         $this->route('POST', 'invoice/{invoice}/attachment'),
                         $this->route('DELETE', 'invoice/{invoice}/attachment/{attachment}'),
+                        $this->route('GET', 'catalogs/currencies'),
+                        $this->route('GET', 'catalogs/products'),
+                        $this->route('GET', 'catalogs/taxes'),
                     ]
                 ),
                 $this->permission(
@@ -601,6 +648,7 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'payment/{payment}'),
                         $this->route('GET', 'payment-methods'),
                         $this->route('GET', 'statuses/{statusType}'),
+                        $this->route('GET', 'catalogs/currencies'),
                     ]
                 ),
                 $this->permission(
@@ -614,6 +662,7 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('POST', 'payment'),
                         $this->route('GET', 'payment-methods'),
                         $this->route('GET', 'statuses/{statusType}'),
+                        $this->route('GET', 'catalogs/currencies'),
                     ]
                 ),
                 $this->permission(
@@ -623,7 +672,10 @@ class PermissionCatalogSeeder extends Seeder
                     'Update a payment.',
                     'Editar un pago.',
                     3,
-                    [$this->route('PUT', 'payment/{payment}')]
+                    [
+                        $this->route('PUT', 'payment/{payment}'),
+                        $this->route('GET', 'catalogs/currencies'),
+                    ]
                 ),
                 $this->permission(
                     'DELETE_PAYMENT_ID',
@@ -729,6 +781,8 @@ class PermissionCatalogSeeder extends Seeder
                     [
                         $this->route('GET', 'users'),
                         $this->route('GET', 'users/logins'),
+                        $this->route('GET', 'catalogs/countries'),
+                        $this->route('GET', 'catalogs/states'),
                     ]
                 ),
                 $this->permission(
@@ -738,7 +792,11 @@ class PermissionCatalogSeeder extends Seeder
                     'View a user.',
                     'Consultar un usuario.',
                     2,
-                    [$this->route('GET', 'user/{user}')]
+                    [
+                        $this->route('GET', 'user/{user}'),
+                        $this->route('GET', 'catalogs/countries'),
+                        $this->route('GET', 'catalogs/states'),
+                    ]
                 ),
                 $this->permission(
                     'POST_USER',
@@ -747,7 +805,11 @@ class PermissionCatalogSeeder extends Seeder
                     'Create a user.',
                     'Crear un usuario.',
                     3,
-                    [$this->route('POST', 'user')]
+                    [
+                        $this->route('POST', 'user'),
+                        $this->route('GET', 'catalogs/countries'),
+                        $this->route('GET', 'catalogs/states'),
+                    ]
                 ),
                 $this->permission(
                     'PUT_USER_ID',
@@ -760,6 +822,8 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('PUT', 'user/{user}'),
                         $this->route('POST', 'user/{user}/image'),
                         $this->route('DELETE', 'user/{user}/image'),
+                        $this->route('GET', 'catalogs/countries'),
+                        $this->route('GET', 'catalogs/states'),
                     ]
                 ),
                 $this->permission(

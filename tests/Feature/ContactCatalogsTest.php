@@ -39,7 +39,7 @@ class ContactCatalogsTest extends TestCase
 
     public function test_catalog_routes_require_authentication(): void
     {
-        $this->getJson('/api/contact-businesses')->assertUnauthorized();
+        $this->getJson('/api/catalogs/contact-businesses')->assertUnauthorized();
         $this->getJson('/api/statuses')->assertUnauthorized();
         $this->getJson('/api/statuses/contact')->assertUnauthorized();
     }
@@ -50,7 +50,7 @@ class ContactCatalogsTest extends TestCase
         $mexico = Country::query()->where('code', 'MX')->firstOrFail();
 
         $response = $this->withToken($user->createToken('api')->plainTextToken)
-            ->getJson('/api/contact-businesses?filter[country_id]='.$mexico->id.'&filter[type]=person');
+            ->getJson('/api/catalogs/contact-businesses?filter[country_id]='.$mexico->id.'&filter[type]=person');
 
         $response->assertOk()->assertJsonCount(2, 'data');
 

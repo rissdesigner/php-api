@@ -58,8 +58,30 @@ class Product extends Model
                     'products.name',
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
+                'slug' => $query->whereLikeUnaccent(
+                    'products.slug',
+                    '%'.$this->escapeLike((string) $value).'%'
+                ),
+                'type' => $query->where('products.type', $value),
                 default => null,
             };
         }
+    }
+
+    /**
+     * @param  Builder<Product>  $query
+     */
+    public function scopeApplySort(Builder $query, string $column, string $direction): void
+    {
+        $direction = $direction === 'desc' ? 'desc' : 'asc';
+        $sortable = ['id', 'type', 'name', 'slug', 'price_unit', 'currency_id', 'created_at', 'updated_at'];
+
+        if (! in_array($column, $sortable, true)) {
+            $query->orderBy('products.name');
+
+            return;
+        }
+
+        $query->orderBy('products.'.$column, $direction)->orderBy('products.id');
     }
 }
