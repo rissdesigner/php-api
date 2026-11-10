@@ -38,6 +38,7 @@ class LlmDriversTest extends TestCase
             'llm.providers.openai.api_key' => 'openai-key',
             'llm.providers.openai.model' => 'gpt-test',
             'llm.providers.gemini.api_key' => 'gemini-key',
+            'llm.providers.gemini.model' => 'gemini-3.8-flash',
         ]);
     }
 

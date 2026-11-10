@@ -1,6 +1,6 @@
 services:
   pgsql:
-    image: postgres:18
+    image: pgvector/pgvector:pg18-trixie
     ports:
       - "${DB_PORT:-5433}:5432"
     environment:

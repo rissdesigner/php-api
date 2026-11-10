@@ -115,6 +115,7 @@ class PermissionCatalogSeeder extends Seeder
             $this->administrationGroup(),
             $this->salesGoalsGroup(),
             $this->dashboardGroup(),
+            $this->assistantGroup(),
         ];
     }
 
@@ -1039,6 +1040,54 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'dashboard/alerts'),
                         $this->route('GET', 'dashboard/win-rate'),
                     ]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function assistantGroup(): array
+    {
+        return [
+            'slug' => 'assistant',
+            'name' => 'AI assistant',
+            'name_es' => 'Asistente IA',
+            'sort_order' => 12,
+            'permissions' => [
+                $this->permission(
+                    'GET_ASSISTANT_CONVERSATIONS',
+                    'View conversations',
+                    'Ver conversaciones',
+                    'View your conversations with the AI assistant and their answers.',
+                    'Ver tus conversaciones con el asistente de IA y sus respuestas.',
+                    1,
+                    [
+                        $this->route('GET', 'assistant/conversations'),
+                        $this->route('GET', 'assistant/conversation/{conversation}'),
+                    ]
+                ),
+                $this->permission(
+                    'POST_ASSISTANT_CONVERSATION',
+                    'Ask the assistant',
+                    'Preguntar al asistente',
+                    'Ask about the notes, events and documents you can see. Sales metrics also require the dashboard permission.',
+                    'Preguntar sobre las notas, eventos y documentos que puedes ver. Las métricas de ventas requieren además el permiso del dashboard.',
+                    2,
+                    [
+                        $this->route('POST', 'assistant/conversation'),
+                        $this->route('POST', 'assistant/conversation/{conversation}/message'),
+                    ]
+                ),
+                $this->permission(
+                    'DELETE_ASSISTANT_CONVERSATION_ID',
+                    'Delete conversations',
+                    'Eliminar conversaciones',
+                    'Delete your conversations with the AI assistant.',
+                    'Eliminar tus conversaciones con el asistente de IA.',
+                    3,
+                    [$this->route('DELETE', 'assistant/conversation/{conversation}')]
                 ),
             ],
         ];

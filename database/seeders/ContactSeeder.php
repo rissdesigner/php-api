@@ -29,7 +29,7 @@ class ContactSeeder extends Seeder
         $this->createContacts(
             $users,
             $statusIds,
-            150 - $extraCompanies->count(),
+            200 - $extraCompanies->count(),
             'person',
             $companies->concat($extraCompanies)
         );

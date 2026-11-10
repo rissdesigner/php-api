@@ -86,5 +86,8 @@
     "Commission: :commission_base × :percent% = :commission (subtotal before tax of the paid invoices)": "Comisión: :commission_base × :percent% = :commission (subtotal sin IVA de las facturas pagadas)",
     "Commission: :commission_base × :percent% ≈ :commission (calculated invoice by invoice on the subtotal before tax)": "Comisión: :commission_base × :percent% ≈ :commission (calculada factura por factura sobre el subtotal sin IVA)",
     "Total to pay: :bonus + :commission = :total": "Total por pagar: :bonus + :commission = :total",
-    "The AI service is not available right now.": "El servicio de IA no está disponible en este momento."
+    "The AI service is not available right now.": "El servicio de IA no está disponible en este momento.",
+    "I can only answer questions about the notes, events, documents and sales metrics of the CRM.": "Solo puedo responder preguntas sobre las notas, eventos, documentos y métricas de ventas del CRM.",
+    "I could not find information about that in the records you can access.": "No encontré información sobre eso en los registros a los que tienes acceso.",
+    "No contact named :name exists in the records you can access.": "No existe un contacto llamado :name en los registros a los que tienes acceso."
 }

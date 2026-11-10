@@ -14,9 +14,8 @@ use App\Models\Status;
 use App\Models\User;
 use App\Services\Llm\LlmClient;
 use App\Services\Llm\LlmException;
-use App\Services\Llm\LlmRequest;
-use App\Services\Llm\LlmResponse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Fakes\FakeLlmClient;
 use Tests\TestCase;
 
 class ContactInsightTest extends TestCase
@@ -268,32 +267,5 @@ class ContactInsightTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         return $this->withToken(($user ?? $this->actor)->createToken('api')->plainTextToken);
-    }
-}
-
-class FakeLlmClient implements LlmClient
-{
-    /** @var array<string, mixed> */
-    public array $data = [];
-
-    public ?LlmException $exception = null;
-
-    /** @var list<LlmRequest> */
-    public array $requests = [];
-
-    public function generate(LlmRequest $request): LlmResponse
-    {
-        $this->requests[] = $request;
-
-        if ($this->exception !== null) {
-            throw $this->exception;
-        }
-
-        return new LlmResponse(json_encode($this->data), $this->data, 'fake', 'fake-model', 120, 40);
-    }
-
-    public function lastRequest(): ?LlmRequest
-    {
-        return $this->requests === [] ? null : $this->requests[array_key_last($this->requests)];
     }
 }

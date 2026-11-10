@@ -23,6 +23,11 @@ use Illuminate\Database\Seeder;
 
 class CrmDemoSeeder extends Seeder
 {
+    /**
+     * Contacts used for the hand-made scenarios; CrmBulkDemoSeeder starts after them.
+     */
+    public const CONTACTS = 12;
+
     public function run(): void
     {
         $actor = User::query()->where('role', 'admin')->first()
@@ -38,7 +43,7 @@ class CrmDemoSeeder extends Seeder
         $lostPrice = LostReason::query()->where('code', 'price')->firstOrFail();
 
         $products = $this->seedProducts($mxn, $iva16, $actor);
-        $contacts = Contact::query()->limit(12)->get();
+        $contacts = Contact::query()->orderBy('id')->limit(self::CONTACTS)->get();
 
         if ($contacts->isEmpty()) {
             return;

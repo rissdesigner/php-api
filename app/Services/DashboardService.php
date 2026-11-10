@@ -65,6 +65,38 @@ class DashboardService
     }
 
     /**
+     * Customers with overdue invoices as of $asOf, largest overdue balance first. Amounts are balance × exchange_rate.
+     *
+     * @return list<array{contact_id: int, name: string, invoices: int, amount: string, oldest_due_date: string}>
+     */
+    public function overdueCustomers(Carbon $asOf, ?int $userId, int $limit): array
+    {
+        $invoices = $this->ownedBy($this->joinSale(Invoice::query(), 'invoices'), 'sales.user_id', $userId)
+            ->receivable('overdue', $asOf)
+            ->select(['invoices.contact_id', 'invoices.due_date', DB::raw(SellerRevenue::INVOICED_MXN.' AS total_mxn')])
+            ->addSelect(['paid_mxn' => Payment::appliedBaseTotalForInvoice()]);
+
+        return DB::query()
+            ->fromSub($invoices, 'overdue')
+            ->join('contacts', 'contacts.id', '=', 'overdue.contact_id')
+            ->groupBy('overdue.contact_id', 'contacts.name')
+            ->selectRaw('overdue.contact_id, contacts.name, COUNT(*) AS invoices, SUM(total_mxn - paid_mxn) AS amount')
+            ->selectRaw('MIN(overdue.due_date) AS oldest_due_date')
+            ->orderByDesc('amount')
+            ->orderBy('overdue.contact_id')
+            ->limit($limit)
+            ->get()
+            ->map(fn (object $row): array => [
+                'contact_id' => (int) $row->contact_id,
+                'name' => $row->name,
+                'invoices' => (int) $row->invoices,
+                'amount' => $this->decimal($row->amount),
+                'oldest_due_date' => Carbon::parse($row->oldest_due_date)->toDateString(),
+            ])
+            ->all();
+    }
+
+    /**
      * Pending work as of $asOf. Quotes expire soon when their expiration_date is within $expiringDays, inclusive.
      *
      * @return array{as_of: string, overdue_events: int, today_events: int, expiring_quotes: int, overdue_invoices: array{count: int, amount: string}, currency: string}

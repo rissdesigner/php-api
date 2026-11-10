@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             ContactLogSeeder::class,
             UserLogSeeder::class,
             CrmDemoSeeder::class,
+            CrmBulkDemoSeeder::class,
         ]);
     }
 }

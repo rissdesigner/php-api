@@ -2,8 +2,15 @@
 
 namespace App\Providers;
 
+use App\Models\Contact;
+use App\Models\ContactLog;
+use App\Models\ContactLogAttachment;
+use App\Models\Event;
+use App\Observers\RagSourceObserver;
 use App\Services\Llm\AnthropicLlmClient;
+use App\Services\Llm\EmbeddingClient;
 use App\Services\Llm\LlmClient;
+use App\Services\Llm\OpenAiEmbeddingClient;
 use App\Services\Llm\OpenAiLlmClient;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Route;
@@ -30,6 +37,11 @@ class AppServiceProvider extends ServiceProvider
                 default => throw new InvalidArgumentException("Unsupported LLM_DRIVER [{$driver}]."),
             };
         });
+
+        $this->app->bind(EmbeddingClient::class, fn (): EmbeddingClient => new OpenAiEmbeddingClient(
+            config('rag.embeddings'),
+            (int) config('llm.timeout'),
+        ));
     }
 
     /**
@@ -50,9 +62,13 @@ class AppServiceProvider extends ServiceProvider
 
         // PostgreSQL fails when an integer id is compared with text, so non-numeric ids get a 404 before reaching the query.
         Route::patterns(array_fill_keys([
-            'attachment', 'contact', 'event', 'invoice', 'log', 'opportunity', 'payment', 'permission',
+            'attachment', 'contact', 'conversation', 'event', 'invoice', 'log', 'opportunity', 'payment', 'permission',
             'profile', 'quote', 'sale', 'salesGoal', 'salesGoalPayment', 'status', 'user',
         ], '[0-9]+'));
+
+        foreach ([Contact::class, ContactLog::class, ContactLogAttachment::class, Event::class] as $model) {
+            $model::observe(RagSourceObserver::class);
+        }
 
         $this->registerUnaccentLike();
     }
