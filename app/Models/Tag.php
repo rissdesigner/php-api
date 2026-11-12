@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
-use App\Concerns\HasLocalizedName;
 use App\Enums\TagType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -13,13 +12,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Tag extends Model
 {
-    use AppliesListFilters, HasLocalizedName, SoftDeletes;
+    use AppliesListFilters, SoftDeletes;
 
     public const UPDATED_AT = null;
 
     protected $fillable = [
         'name',
-        'name_spanish',
         'type',
         'created_by',
     ];
@@ -59,11 +57,10 @@ class Tag extends Model
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'name' => $query->where(function (Builder $inner) use ($value): void {
-                    $pattern = '%'.$this->escapeLike((string) $value).'%';
-                    $inner->whereLikeUnaccent('tags.name', $pattern)
-                        ->orWhereLikeUnaccent('tags.name_spanish', $pattern);
-                }),
+                'name' => $query->whereLikeUnaccent(
+                    'tags.name',
+                    '%'.$this->escapeLike((string) $value).'%'
+                ),
                 'type' => $query->where('tags.type', $value),
                 default => null,
             };

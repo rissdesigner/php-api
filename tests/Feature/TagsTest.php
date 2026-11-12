@@ -44,13 +44,13 @@ class TagsTest extends TestCase
             ->assertJsonPath('meta.current_page', 1)
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Hot lead')
-            ->assertJsonPath('data.0.name_spanish', 'Lead caliente')
-            ->assertJsonPath('data.0.type', 'opportunity');
+            ->assertJsonPath('data.0.type', 'opportunity')
+            ->assertJsonMissingPath('data.0.name_spanish');
 
         $this->withToken($user->createToken('api')->plainTextToken)
             ->getJson('/api/tags?filter[type]=opportunity&filter[name]=caliente')
             ->assertOk()
-            ->assertJsonPath('data.0.name', 'Hot lead');
+            ->assertJsonCount(0, 'data');
     }
 
     public function test_contact_tags_can_be_filtered_by_type_and_name(): void
@@ -78,7 +78,6 @@ class TagsTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'VIP')
-            ->assertJsonPath('data.0.name_spanish', 'VIP')
             ->assertJsonPath('data.0.type', 'contact');
 
         $detailUser = User::factory()->create(['role' => 'user']);

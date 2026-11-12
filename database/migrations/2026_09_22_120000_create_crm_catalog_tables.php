@@ -26,7 +26,7 @@ return new class extends Migration
 
         Schema::create('lost_reasons', function (Blueprint $table) {
             $table->id();
-            $table->string('code', 50)->unique();
+            $table->string('slug', 50)->unique();
             $table->string('name', 150);
             $table->string('name_spanish', 150);
             $table->timestamp('created_at')->useCurrent();

@@ -77,7 +77,7 @@ class ContactFactory extends Factory
 
     private function catalogCountry(): Country
     {
-        return Country::query()->whereIn('code', ['MX', 'US'])->inRandomOrder()->firstOrFail();
+        return Country::query()->whereIn('slug', ['MX', 'US'])->inRandomOrder()->firstOrFail();
     }
 
     private function businessId(int $countryId, string $type): int

@@ -2,8 +2,6 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Validation\Rule;
-
 class ContactBusinessIndexRequest extends PaginatedIndexRequest
 {
     /**
@@ -11,7 +9,12 @@ class ContactBusinessIndexRequest extends PaginatedIndexRequest
      */
     protected function allowedColumns(): array
     {
-        return ['id', 'code', 'name', 'type', 'country_id'];
+        return ['id', 'slug', 'name', 'type', 'country_id', 'created_at'];
+    }
+
+    protected function defaultSort(): string
+    {
+        return 'name';
     }
 
     /**
@@ -21,10 +24,10 @@ class ContactBusinessIndexRequest extends PaginatedIndexRequest
     {
         return [
             'filter.id' => ['sometimes', 'integer', 'min:1'],
-            'filter.code' => ['sometimes', 'string', 'max:255'],
+            'filter.slug' => ['sometimes', 'string', 'max:255'],
             'filter.name' => ['sometimes', 'string', 'max:255'],
-            'filter.type' => ['sometimes', Rule::in(['company', 'person'])],
-            'filter.country_id' => ['sometimes', 'integer', 'min:1'],
+            'filter.type' => $this->valueListFilterRules(['company', 'person']),
+            'filter.country_id' => $this->integerListFilterRules(),
         ];
     }
 }

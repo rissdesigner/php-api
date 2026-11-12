@@ -11,7 +11,7 @@ class CountrySeeder extends Seeder
     {
         foreach ($this->countries() as $country) {
             Country::query()->updateOrCreate(
-                ['code' => $country['code']],
+                ['slug' => $country['slug']],
                 [
                     'name' => $country['name'],
                     'calling_code' => $country['calling_code'],
@@ -21,13 +21,13 @@ class CountrySeeder extends Seeder
     }
 
     /**
-     * @return list<array{code: string, name: string, calling_code: string}>
+     * @return list<array{slug: string, name: string, calling_code: string}>
      */
     private function countries(): array
     {
         return [
-            ['code' => 'MX', 'name' => 'Mexico', 'calling_code' => '52'],
-            ['code' => 'US', 'name' => 'United States', 'calling_code' => '1'],
+            ['slug' => 'MX', 'name' => 'Mexico', 'calling_code' => '52'],
+            ['slug' => 'US', 'name' => 'United States', 'calling_code' => '1'],
         ];
     }
 }

@@ -33,7 +33,7 @@ class LocationCatalogsTest extends TestCase
         sort($sorted);
 
         $this->assertSame($sorted, $names);
-        $this->assertSame(['id', 'name', 'code', 'calling_code'], array_keys($response->json('data.0')));
+        $this->assertSame(['id', 'name', 'slug', 'calling_code', 'currency_id'], array_keys($response->json('data.0')));
     }
 
     public function test_it_excludes_soft_deleted_countries(): void
@@ -52,21 +52,11 @@ class LocationCatalogsTest extends TestCase
         $this->assertFalse($ids->contains($country->id));
     }
 
-    public function test_states_require_country_id(): void
-    {
-        $user = User::factory()->create(['role' => 'admin']);
-
-        $this->withToken($user->createToken('api')->plainTextToken)
-            ->getJson('/api/catalogs/states')
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['filter.country_id']);
-    }
-
     public function test_it_lists_states_filtered_by_country(): void
     {
         $user = User::factory()->create(['role' => 'admin']);
-        $mexico = Country::query()->where('code', 'MX')->firstOrFail();
-        $usa = Country::query()->where('code', 'US')->firstOrFail();
+        $mexico = Country::query()->where('slug', 'MX')->firstOrFail();
+        $usa = Country::query()->where('slug', 'US')->firstOrFail();
         State::factory()->create(['country_id' => $mexico->id, 'name' => 'Jalisco']);
         State::factory()->create(['country_id' => $mexico->id, 'name' => 'Aguascalientes']);
         State::factory()->create(['country_id' => $usa->id, 'name' => 'Texas']);
@@ -85,14 +75,14 @@ class LocationCatalogsTest extends TestCase
 
         foreach ($response->json('data') as $row) {
             $this->assertSame($mexico->id, $row['country_id']);
-            $this->assertSame(['id', 'name', 'code', 'country_id'], array_keys($row));
+            $this->assertSame(['id', 'name', 'slug', 'country_id'], array_keys($row));
         }
     }
 
     public function test_it_excludes_soft_deleted_states(): void
     {
         $user = User::factory()->create(['role' => 'admin']);
-        $mexico = Country::query()->where('code', 'MX')->firstOrFail();
+        $mexico = Country::query()->where('slug', 'MX')->firstOrFail();
         $state = State::factory()->create(['country_id' => $mexico->id, 'name' => 'Gone']);
         $state->delete();
 

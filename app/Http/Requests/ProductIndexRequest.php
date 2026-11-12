@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use App\Enums\ProductType;
-use Illuminate\Validation\Rule;
 
 class ProductIndexRequest extends PaginatedIndexRequest
 {
@@ -37,7 +36,9 @@ class ProductIndexRequest extends PaginatedIndexRequest
         return [
             'filter.name' => ['sometimes', 'string', 'max:255'],
             'filter.slug' => ['sometimes', 'string', 'max:255'],
-            'filter.type' => ['sometimes', Rule::enum(ProductType::class)],
+            'filter.type' => $this->enumListFilterRules(ProductType::class),
+            'filter.price_unit' => ['sometimes', 'string', 'max:50'],
+            'filter.currency_id' => $this->integerListFilterRules(),
         ];
     }
 }

@@ -10,22 +10,22 @@ class StateSeeder extends Seeder
 {
     public function run(): void
     {
-        $mexico = Country::query()->where('code', 'MX')->firstOrFail();
-        $usa = Country::query()->where('code', 'US')->firstOrFail();
+        $mexico = Country::query()->where('slug', 'MX')->firstOrFail();
+        $usa = Country::query()->where('slug', 'US')->firstOrFail();
 
-        foreach ($this->mexicoStates() as $code => $name) {
+        foreach ($this->mexicoStates() as $slug => $name) {
             State::query()->create([
                 'country_id' => $mexico->id,
                 'name' => $name,
-                'code' => $code,
+                'slug' => $slug,
             ]);
         }
 
-        foreach ($this->usStates() as $code => $name) {
+        foreach ($this->usStates() as $slug => $name) {
             State::query()->create([
                 'country_id' => $usa->id,
                 'name' => $name,
-                'code' => $code,
+                'slug' => $slug,
             ]);
         }
     }

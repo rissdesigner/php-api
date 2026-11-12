@@ -284,7 +284,7 @@ class QuoteService
                 'discount' => $item['discount'] ?? 0,
                 'discount_type' => $item['discount_type'] ?? DiscountType::Fixed->value,
                 'taxes' => $this->resolveTaxes($item, $product)
-                    ->map(fn (Tax $tax) => ['rate' => $tax->rate])
+                    ->map(fn (Tax $tax) => ['rate' => $tax->rate, 'type' => $tax->type])
                     ->all(),
             ];
         }, $items);

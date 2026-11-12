@@ -14,7 +14,7 @@ class LostReasonResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'code' => $this->code,
+            'slug' => $this->slug,
             'name' => $this->name,
             'name_spanish' => $this->name_spanish,
         ];

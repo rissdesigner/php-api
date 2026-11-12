@@ -95,7 +95,7 @@ class CrmDataLayerTest extends TestCase
         $actor = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create(['user_id' => $actor->id]);
         $mxn = Currency::query()->where('slug', 'MXN')->firstOrFail();
-        $lostReason = LostReason::query()->where('code', 'price')->firstOrFail();
+        $lostReason = LostReason::query()->where('slug', 'price')->firstOrFail();
 
         $opportunity = app(OpportunityService::class)->create([
             'contact_id' => $contact->id,
@@ -117,7 +117,7 @@ class CrmDataLayerTest extends TestCase
         $actor = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create(['user_id' => $actor->id]);
         $mxn = Currency::query()->where('slug', 'MXN')->firstOrFail();
-        $lostReason = LostReason::query()->where('code', 'price')->firstOrFail();
+        $lostReason = LostReason::query()->where('slug', 'price')->firstOrFail();
 
         $opportunity = app(OpportunityService::class)->create([
             'contact_id' => $contact->id,
@@ -140,7 +140,7 @@ class CrmDataLayerTest extends TestCase
         $actor = User::factory()->create(['role' => 'admin']);
         $contact = Contact::factory()->create(['user_id' => $actor->id]);
         $mxn = Currency::query()->where('slug', 'MXN')->firstOrFail();
-        $lostReason = LostReason::query()->where('code', 'price')->firstOrFail();
+        $lostReason = LostReason::query()->where('slug', 'price')->firstOrFail();
 
         $won = app(OpportunityService::class)->create([
             'contact_id' => $contact->id,

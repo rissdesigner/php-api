@@ -26,13 +26,13 @@ return new class extends Migration
 
         Schema::create('contact_businesses', function (Blueprint $table) {
             $table->id();
-            $table->string('code');
+            $table->string('slug');
             $table->string('name');
             $table->foreignId('country_id')->constrained()->restrictOnDelete();
             $table->enum('type', ['company', 'person']);
             $table->timestamp('created_at')->useCurrent();
             $table->softDeletes();
-            $table->unique(['country_id', 'code']);
+            $table->unique(['country_id', 'slug']);
         });
 
         (new StatusSeeder)->run();

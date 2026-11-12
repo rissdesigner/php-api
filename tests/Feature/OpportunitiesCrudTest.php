@@ -90,7 +90,7 @@ class OpportunitiesCrudTest extends TestCase
         $actor = User::factory()->create(['role' => 'admin', 'language' => Language::English]);
         $contact = Contact::factory()->create(['user_id' => $actor->id]);
         $mxn = Currency::query()->where('slug', 'MXN')->firstOrFail();
-        $lostReason = LostReason::query()->where('code', 'price')->firstOrFail();
+        $lostReason = LostReason::query()->where('slug', 'price')->firstOrFail();
         $prospectingId = Status::query()->where('code', 'OPP_PROSPECTING')->value('id');
 
         $create = $this->actingAsApi($actor)->postJson('/api/opportunity', [
@@ -219,7 +219,6 @@ class OpportunitiesCrudTest extends TestCase
         $enterprise = Tag::query()->where('name', 'Enterprise')->where('type', 'opportunity')->firstOrFail();
         Tag::query()->create([
             'name' => 'Priority',
-            'name_spanish' => 'Prioridad contacto',
             'type' => 'contact',
         ]);
 
@@ -244,11 +243,10 @@ class OpportunitiesCrudTest extends TestCase
         );
         $this->assertSame($enterprise->id, $tags->firstWhere('name', 'Enterprise')['id']);
         $this->assertSame('opportunity', $tags->firstWhere('name', 'Priority')['type']);
-        $this->assertSame('Priority', $tags->firstWhere('name', 'Priority')['name_spanish']);
+        $this->assertArrayNotHasKey('name_spanish', $tags->firstWhere('name', 'Priority'));
 
         $this->assertDatabaseHas('tags', [
             'name' => 'Priority',
-            'name_spanish' => 'Priority',
             'type' => 'opportunity',
             'created_by' => $actor->id,
         ]);

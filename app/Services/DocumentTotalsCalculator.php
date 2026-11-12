@@ -3,11 +3,12 @@
 namespace App\Services;
 
 use App\Enums\DiscountType;
+use App\Enums\TaxType;
 
 class DocumentTotalsCalculator
 {
     /**
-     * @param  list<array{quantity: float|string, unit_price: float|string, discount: float|string, discount_type: string, taxes?: list<array{rate: float|string}>}>  $items
+     * @param  list<array{quantity: float|string, unit_price: float|string, discount: float|string, discount_type: string, taxes?: list<array{rate: float|string, type?: TaxType|string}>}>  $items
      * @return array{subtotal: string, tax: string, total: string, items: list<array<string, mixed>>}
      */
     public function calculate(array $items, float|string $headerDiscount = 0, DiscountType|string $headerDiscountType = DiscountType::Fixed): array
@@ -35,7 +36,7 @@ class DocumentTotalsCalculator
     }
 
     /**
-     * @param  array{quantity: float|string, unit_price: float|string, discount: float|string, discount_type: string, taxes?: list<array{rate: float|string}>}  $item
+     * @param  array{quantity: float|string, unit_price: float|string, discount: float|string, discount_type: string, taxes?: list<array{rate: float|string, type?: TaxType|string}>}  $item
      * @return array{subtotal: string, tax: string, total: string, taxes: list<array{base_amount: string, rate: string, tax_amount: string}>}
      */
     public function calculateLine(array $item): array
@@ -49,7 +50,7 @@ class DocumentTotalsCalculator
 
         foreach ($item['taxes'] ?? [] as $tax) {
             $rate = (string) $tax['rate'];
-            $taxAmount = bcmul($subtotal, bcdiv($rate, '100', 6), 2);
+            $taxAmount = $this->taxAmount($subtotal, (string) $item['quantity'], $rate, $tax['type'] ?? TaxType::Percentage);
             $lineTax = bcadd($lineTax, $taxAmount, 2);
             $taxRows[] = [
                 'base_amount' => $subtotal,
@@ -64,6 +65,18 @@ class DocumentTotalsCalculator
             'total' => bcadd($subtotal, $lineTax, 2),
             'taxes' => $taxRows,
         ];
+    }
+
+    private function taxAmount(string $subtotal, string $quantity, string $rate, TaxType|string $type): string
+    {
+        $taxType = $type instanceof TaxType ? $type : TaxType::from($type);
+
+        // A fixed tax is an amount per unit sold (e.g. a per-unit excise), so price and discounts do not change it.
+        if ($taxType === TaxType::Fixed) {
+            return bcmul($quantity, $rate, 2);
+        }
+
+        return bcmul($subtotal, bcdiv($rate, '100', 6), 2);
     }
 
     public function discountAmount(string|float $base, string|float $discount, DiscountType|string $type): string

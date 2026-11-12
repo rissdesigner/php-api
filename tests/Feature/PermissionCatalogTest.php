@@ -76,6 +76,7 @@ class PermissionCatalogTest extends TestCase
                 ->count()
         );
         $this->assertTrue(Permission::query()->where('slug', 'MANAGE_PRODUCTS')->exists());
+        $this->assertTrue(Permission::query()->where('slug', 'MANAGE_CURRENCIES')->exists());
         $this->assertFalse(Permission::query()->where('slug', 'GET_COUNTRIES')->exists());
         $this->assertTrue(
             PermissionRoute::query()

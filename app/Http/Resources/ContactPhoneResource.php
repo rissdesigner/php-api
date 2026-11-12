@@ -26,7 +26,7 @@ class ContactPhoneResource extends JsonResource
             'country' => $this->whenLoaded('country', fn () => [
                 'id' => $this->country->id,
                 'name' => $this->country->name,
-                'code' => $this->country->code,
+                'slug' => $this->country->slug,
                 'calling_code' => $this->country->calling_code,
             ]),
         ];

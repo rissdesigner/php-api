@@ -326,6 +326,43 @@ class QuotesCrudTest extends TestCase
             ->assertJsonValidationErrors(['items.0.tax_ids.0']);
     }
 
+    public function test_fixed_taxes_charge_their_rate_per_unit(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        $contact = Contact::factory()->create(['user_id' => $actor->id]);
+        $mxn = Currency::query()->where('slug', 'MXN')->firstOrFail();
+        $product = $this->createProduct($mxn, '10');
+        $statusId = Status::query()->where('code', 'QT_DRAFT')->value('id');
+        $iva16 = Tax::query()->where('slug', 'iva_16')->firstOrFail();
+        $fixed = Tax::query()->create([
+            'slug' => 'fixed_fee',
+            'name' => 'Fixed fee',
+            'name_spanish' => 'Cuota fija',
+            'type' => 'fixed',
+            'rate' => '2.5',
+            'country_id' => $iva16->country_id,
+        ]);
+
+        $this->actingAsApi($actor)->postJson('/api/quote', [
+            'contact_id' => $contact->id,
+            'expiration_date' => now()->addDays(15)->toDateString(),
+            'status_id' => $statusId,
+            'currency_id' => $mxn->id,
+            'items' => [[
+                'product_id' => $product->id,
+                'quantity' => 3,
+                'unit_price' => 10,
+                'tax_ids' => [$fixed->id, $iva16->id],
+            ]],
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.subtotal', '30.00')
+            ->assertJsonPath('data.items.0.taxes.0.tax_amount', '7.50')
+            ->assertJsonPath('data.items.0.taxes.1.tax_amount', '4.80')
+            ->assertJsonPath('data.tax', '12.30')
+            ->assertJsonPath('data.total', '42.30');
+    }
+
     public function test_discount_permission_is_required_to_save_a_discount(): void
     {
         $actor = User::factory()->create(['role' => 'user']);

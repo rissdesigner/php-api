@@ -225,6 +225,72 @@ class ProductsCrudTest extends TestCase
             ->assertJsonCount(0, 'data');
     }
 
+    public function test_index_filters_by_price_unit_and_currency(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        $mxn = Currency::query()->where('slug', 'MXN')->firstOrFail();
+        $usd = Currency::query()->where('slug', 'USD')->firstOrFail();
+
+        Product::query()->create([
+            'type' => 'product',
+            'name' => 'Filter MXN',
+            'slug' => 'filter-mxn',
+            'currency_id' => $mxn->id,
+            'price_unit' => 1234.56,
+        ]);
+        Product::query()->create([
+            'type' => 'service',
+            'name' => 'Filter USD',
+            'slug' => 'filter-usd',
+            'currency_id' => $usd->id,
+            'price_unit' => 99,
+        ]);
+
+        $this->actingAsApi($actor)
+            ->getJson('/api/products?filter[price_unit]=1234')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.slug', 'filter-mxn');
+
+        $this->actingAsApi($actor)
+            ->getJson('/api/products?filter[currency_id]='.$usd->id)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.slug', 'filter-usd');
+    }
+
+    public function test_index_filters_by_one_or_several_types(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        $mxn = Currency::query()->where('slug', 'MXN')->firstOrFail();
+
+        foreach (['product', 'service'] as $type) {
+            Product::query()->create([
+                'type' => $type,
+                'name' => "Typed {$type}",
+                'slug' => "typed-{$type}",
+                'currency_id' => $mxn->id,
+                'price_unit' => 10,
+            ]);
+        }
+
+        $this->actingAsApi($actor)
+            ->getJson('/api/products?filter[name]=Typed&filter[type]=service')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.slug', 'typed-service');
+
+        $this->actingAsApi($actor)
+            ->getJson('/api/products?filter[name]=Typed&filter[type]=product,service')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+
+        $this->actingAsApi($actor)
+            ->getJson('/api/products?filter[type]=product,subscription')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['filter.type']);
+    }
+
     public function test_paginated_index_respects_per_page(): void
     {
         $actor = User::factory()->create(['role' => 'admin']);

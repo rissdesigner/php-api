@@ -149,6 +149,100 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'catalogs/taxes'),
                     ]
                 ),
+                $this->permission(
+                    'MANAGE_CURRENCIES',
+                    'Manage currencies',
+                    'Administrar monedas',
+                    'Create, view, update and delete currencies.',
+                    'Crear, consultar, editar y eliminar monedas.',
+                    2,
+                    [
+                        $this->route('GET', 'currencies'),
+                        $this->route('GET', 'currency/{currency}'),
+                        $this->route('POST', 'currency'),
+                        $this->route('PUT', 'currency/{currency}'),
+                        $this->route('DELETE', 'currency/{currency}'),
+                    ]
+                ),
+                $this->permission(
+                    'MANAGE_COUNTRIES',
+                    'Manage countries',
+                    'Administrar países',
+                    'Create, view, update and delete countries.',
+                    'Crear, consultar, editar y eliminar países.',
+                    3,
+                    [
+                        $this->route('GET', 'countries'),
+                        $this->route('GET', 'country/{country}'),
+                        $this->route('POST', 'country'),
+                        $this->route('PUT', 'country/{country}'),
+                        $this->route('DELETE', 'country/{country}'),
+                        $this->route('GET', 'catalogs/currencies'),
+                    ]
+                ),
+                $this->permission(
+                    'MANAGE_STATES',
+                    'Manage states',
+                    'Administrar estados',
+                    'Create, view, update and delete states.',
+                    'Crear, consultar, editar y eliminar estados.',
+                    4,
+                    [
+                        $this->route('GET', 'states'),
+                        $this->route('GET', 'state/{state}'),
+                        $this->route('POST', 'state'),
+                        $this->route('PUT', 'state/{state}'),
+                        $this->route('DELETE', 'state/{state}'),
+                        $this->route('GET', 'catalogs/countries'),
+                    ]
+                ),
+                $this->permission(
+                    'MANAGE_TAXES',
+                    'Manage taxes',
+                    'Administrar impuestos',
+                    'Create, view, update and delete taxes.',
+                    'Crear, consultar, editar y eliminar impuestos.',
+                    5,
+                    [
+                        $this->route('GET', 'taxes'),
+                        $this->route('GET', 'tax/{tax}'),
+                        $this->route('POST', 'tax'),
+                        $this->route('PUT', 'tax/{tax}'),
+                        $this->route('DELETE', 'tax/{tax}'),
+                        $this->route('GET', 'catalogs/countries'),
+                    ]
+                ),
+                $this->permission(
+                    'MANAGE_CONTACT_BUSINESSES',
+                    'Manage contact business types',
+                    'Administrar tipos de negocio de contacto',
+                    'Create, view, update and delete contact business types.',
+                    'Crear, consultar, editar y eliminar tipos de negocio de contacto.',
+                    6,
+                    [
+                        $this->route('GET', 'contact-businesses'),
+                        $this->route('GET', 'contact-business/{contactBusiness}'),
+                        $this->route('POST', 'contact-business'),
+                        $this->route('PUT', 'contact-business/{contactBusiness}'),
+                        $this->route('DELETE', 'contact-business/{contactBusiness}'),
+                        $this->route('GET', 'catalogs/countries'),
+                    ]
+                ),
+                $this->permission(
+                    'MANAGE_LOST_REASONS',
+                    'Manage lost reasons',
+                    'Administrar motivos de pérdida',
+                    'Create, view, update and delete lost reasons.',
+                    'Crear, consultar, editar y eliminar motivos de pérdida.',
+                    7,
+                    [
+                        $this->route('GET', 'lost-reasons'),
+                        $this->route('GET', 'lost-reason/{lostReason}'),
+                        $this->route('POST', 'lost-reason'),
+                        $this->route('PUT', 'lost-reason/{lostReason}'),
+                        $this->route('DELETE', 'lost-reason/{lostReason}'),
+                    ]
+                ),
 
             ],
         ];

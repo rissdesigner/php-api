@@ -235,8 +235,8 @@ class ContactsIndexTest extends TestCase
     public function test_contacts_filter_business_and_status_support_csv(): void
     {
         $auth = User::factory()->create(['role' => 'admin']);
-        $businessA = ContactBusiness::query()->where('code', 'persona_fisica')->firstOrFail();
-        $businessB = ContactBusiness::query()->where('code', 'individual')->firstOrFail();
+        $businessA = ContactBusiness::query()->where('slug', 'persona_fisica')->firstOrFail();
+        $businessB = ContactBusiness::query()->where('slug', 'individual')->firstOrFail();
         $new = Status::query()->where('code', 'CN_NEW')->firstOrFail();
         $client = Status::query()->where('code', 'CN_CLIENT')->firstOrFail();
         $lost = Status::query()->where('code', 'CN_LOST')->firstOrFail();
@@ -363,8 +363,8 @@ class ContactsIndexTest extends TestCase
     public function test_contacts_can_filter_and_sort_by_address_name_and_phone(): void
     {
         $auth = User::factory()->create(['role' => 'admin']);
-        $mexico = Country::query()->where('code', 'MX')->firstOrFail();
-        $usa = Country::query()->where('code', 'US')->firstOrFail();
+        $mexico = Country::query()->where('slug', 'MX')->firstOrFail();
+        $usa = Country::query()->where('slug', 'US')->firstOrFail();
 
         $jalisco = State::factory()->create(['name' => 'Jalisco', 'country_id' => $mexico->id]);
         $mexico->update(['name' => 'Mexico']);

@@ -18,7 +18,7 @@ class TaxResource extends JsonResource
             'name' => $this->name,
             'name_spanish' => $this->name_spanish,
             'description' => $this->description,
-            'type' => $this->type,
+            'type' => $this->type?->value,
             'rate' => $this->rate,
             'country_id' => $this->country_id,
         ];

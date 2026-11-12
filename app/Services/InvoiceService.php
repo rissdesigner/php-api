@@ -254,7 +254,7 @@ class InvoiceService
                 'unit_price' => $item['unit_price'] ?? $product->price_unit,
                 'discount' => $item['discount'] ?? 0,
                 'discount_type' => $item['discount_type'] ?? DiscountType::Fixed->value,
-                'taxes' => $product->taxes->map(fn ($tax) => ['rate' => $tax->rate])->all(),
+                'taxes' => $product->taxes->map(fn ($tax) => ['rate' => $tax->rate, 'type' => $tax->type])->all(),
             ];
         }, $items);
     }

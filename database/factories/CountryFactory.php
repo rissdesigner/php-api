@@ -14,7 +14,7 @@ class CountryFactory extends Factory
     {
         return [
             'name' => fake()->unique()->country(),
-            'code' => strtoupper(fake()->unique()->lexify('??')),
+            'slug' => strtoupper(fake()->unique()->lexify('??')),
             'calling_code' => (string) fake()->numberBetween(1, 999),
         ];
     }

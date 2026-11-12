@@ -15,7 +15,7 @@ class StateResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'code' => $this->code,
+            'slug' => $this->slug,
             'country_id' => $this->country_id,
         ];
     }

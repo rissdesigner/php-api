@@ -30,13 +30,13 @@ class AddressResource extends JsonResource
             'country' => $this->whenLoaded('country', fn () => [
                 'id' => $this->country->id,
                 'name' => $this->country->name,
-                'code' => $this->country->code,
+                'slug' => $this->country->slug,
                 'calling_code' => $this->country->calling_code,
             ]),
             'state' => $this->whenLoaded('state', fn () => [
                 'id' => $this->state->id,
                 'name' => $this->state->name,
-                'code' => $this->state->code,
+                'slug' => $this->state->slug,
                 'country_id' => $this->state->country_id,
             ]),
         ];

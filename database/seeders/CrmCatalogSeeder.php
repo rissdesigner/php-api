@@ -10,6 +10,7 @@ use App\Models\PaymentMethod;
 use App\Models\Tag;
 use App\Models\Tax;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Schema;
 
 class CrmCatalogSeeder extends Seeder
 {
@@ -22,10 +23,10 @@ class CrmCatalogSeeder extends Seeder
             );
         }
 
-        Country::query()->where('code', 'MX')->update([
+        Country::query()->where('slug', 'MX')->update([
             'currency_id' => Currency::query()->where('slug', 'MXN')->value('id'),
         ]);
-        Country::query()->where('code', 'US')->update([
+        Country::query()->where('slug', 'US')->update([
             'currency_id' => Currency::query()->where('slug', 'USD')->value('id'),
         ]);
 
@@ -38,7 +39,7 @@ class CrmCatalogSeeder extends Seeder
 
         foreach ($this->lostReasons() as $reason) {
             LostReason::query()->updateOrCreate(
-                ['code' => $reason['code']],
+                ['slug' => $reason['slug']],
                 ['name' => $reason['name'], 'name_spanish' => $reason['name_spanish']]
             );
         }
@@ -50,7 +51,7 @@ class CrmCatalogSeeder extends Seeder
             );
         }
 
-        $mexicoId = Country::query()->where('code', 'MX')->value('id');
+        $mexicoId = Country::query()->where('slug', 'MX')->value('id');
 
         foreach ($this->taxes($mexicoId) as $tax) {
             Tax::query()->updateOrCreate(
@@ -66,11 +67,17 @@ class CrmCatalogSeeder extends Seeder
             );
         }
 
+        // A migration that predates dropping tags.name_spanish runs this seeder; fill it while it exists.
+        $hasLegacyName = Schema::hasColumn('tags', 'name_spanish');
+
         foreach ($this->tags() as $tag) {
-            Tag::query()->updateOrCreate(
-                ['name' => $tag['name'], 'type' => $tag['type']],
-                ['name_spanish' => $tag['name_spanish']]
-            );
+            $model = Tag::query()->firstOrNew(['name' => $tag['name'], 'type' => $tag['type']]);
+
+            if ($hasLegacyName && ! $model->exists) {
+                $model->forceFill(['name_spanish' => $tag['name']]);
+            }
+
+            $model->save();
         }
     }
 
@@ -102,17 +109,17 @@ class CrmCatalogSeeder extends Seeder
     }
 
     /**
-     * @return list<array{code: string, name: string, name_spanish: string}>
+     * @return list<array{slug: string, name: string, name_spanish: string}>
      */
     private function lostReasons(): array
     {
         return [
-            ['code' => 'price', 'name' => 'Price', 'name_spanish' => 'Precio'],
-            ['code' => 'competition', 'name' => 'Competition', 'name_spanish' => 'Competencia'],
-            ['code' => 'no_budget', 'name' => 'No budget', 'name_spanish' => 'Sin presupuesto'],
-            ['code' => 'no_response', 'name' => 'No response', 'name_spanish' => 'Sin respuesta'],
-            ['code' => 'timing', 'name' => 'Timing', 'name_spanish' => 'Tiempo'],
-            ['code' => 'other', 'name' => 'Other', 'name_spanish' => 'Otro'],
+            ['slug' => 'price', 'name' => 'Price', 'name_spanish' => 'Precio'],
+            ['slug' => 'competition', 'name' => 'Competition', 'name_spanish' => 'Competencia'],
+            ['slug' => 'no_budget', 'name' => 'No budget', 'name_spanish' => 'Sin presupuesto'],
+            ['slug' => 'no_response', 'name' => 'No response', 'name_spanish' => 'Sin respuesta'],
+            ['slug' => 'timing', 'name' => 'Timing', 'name_spanish' => 'Tiempo'],
+            ['slug' => 'other', 'name' => 'Other', 'name_spanish' => 'Otro'],
         ];
     }
 
@@ -157,17 +164,17 @@ class CrmCatalogSeeder extends Seeder
     }
 
     /**
-     * @return list<array{name: string, name_spanish: string, type: string}>
+     * @return list<array{name: string, type: string}>
      */
     private function tags(): array
     {
         return [
-            ['name' => 'VIP', 'name_spanish' => 'VIP', 'type' => 'contact'],
-            ['name' => 'Partner', 'name_spanish' => 'Socio', 'type' => 'contact'],
-            ['name' => 'Hot lead', 'name_spanish' => 'Lead caliente', 'type' => 'opportunity'],
-            ['name' => 'Enterprise', 'name_spanish' => 'Empresa', 'type' => 'opportunity'],
-            ['name' => 'Hardware', 'name_spanish' => 'Hardware', 'type' => 'product'],
-            ['name' => 'Consulting', 'name_spanish' => 'Consultoría', 'type' => 'product'],
+            ['name' => 'VIP', 'type' => 'contact'],
+            ['name' => 'Partner', 'type' => 'contact'],
+            ['name' => 'Hot lead', 'type' => 'opportunity'],
+            ['name' => 'Enterprise', 'type' => 'opportunity'],
+            ['name' => 'Hardware', 'type' => 'product'],
+            ['name' => 'Consulting', 'type' => 'product'],
         ];
     }
 }

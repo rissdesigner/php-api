@@ -14,7 +14,7 @@ class ContactBusinessResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'code' => $this->code,
+            'slug' => $this->slug,
             'name' => $this->name,
             'type' => $this->type,
             'country_id' => $this->country_id,

@@ -12,7 +12,7 @@ class TagIndexRequest extends PaginatedIndexRequest
      */
     protected function allowedColumns(): array
     {
-        return ['id', 'name', 'name_spanish', 'type'];
+        return ['id', 'name', 'type'];
     }
 
     /**

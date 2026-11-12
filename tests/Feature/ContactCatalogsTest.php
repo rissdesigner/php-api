@@ -22,8 +22,8 @@ class ContactCatalogsTest extends TestCase
     public function test_production_catalogs_exist_after_migrate_without_seeding(): void
     {
         $this->assertSame(2, Country::query()->count());
-        $this->assertTrue(Country::query()->where('code', 'MX')->exists());
-        $this->assertTrue(Country::query()->where('code', 'US')->exists());
+        $this->assertTrue(Country::query()->where('slug', 'MX')->exists());
+        $this->assertTrue(Country::query()->where('slug', 'US')->exists());
         $this->assertSame(36, Status::query()->count());
         $this->assertSame(6, EventType::query()->count());
         $this->assertSame(2, Currency::query()->count());
@@ -31,10 +31,10 @@ class ContactCatalogsTest extends TestCase
         $this->assertSame(6, LostReason::query()->count());
         $this->assertSame(4, PaymentMethod::query()->count());
         $this->assertSame(2, Tax::query()->count());
-        $this->assertTrue(Country::query()->where('code', 'MX')->whereNotNull('currency_id')->exists());
+        $this->assertTrue(Country::query()->where('slug', 'MX')->whereNotNull('currency_id')->exists());
         $this->assertSame(10, ContactBusiness::query()->count());
-        $this->assertSame(3, ContactBusiness::query()->whereHas('country', fn ($query) => $query->where('code', 'MX'))->count());
-        $this->assertSame(7, ContactBusiness::query()->whereHas('country', fn ($query) => $query->where('code', 'US'))->count());
+        $this->assertSame(3, ContactBusiness::query()->whereHas('country', fn ($query) => $query->where('slug', 'MX'))->count());
+        $this->assertSame(7, ContactBusiness::query()->whereHas('country', fn ($query) => $query->where('slug', 'US'))->count());
     }
 
     public function test_catalog_routes_require_authentication(): void
@@ -47,12 +47,14 @@ class ContactCatalogsTest extends TestCase
     public function test_it_lists_contact_businesses_filtered_by_country_and_type(): void
     {
         $user = User::factory()->create(['role' => 'admin']);
-        $mexico = Country::query()->where('code', 'MX')->firstOrFail();
+        $mexico = Country::query()->where('slug', 'MX')->firstOrFail();
 
         $response = $this->withToken($user->createToken('api')->plainTextToken)
             ->getJson('/api/catalogs/contact-businesses?filter[country_id]='.$mexico->id.'&filter[type]=person');
 
-        $response->assertOk()->assertJsonCount(2, 'data');
+        $response->assertOk()
+            ->assertJsonMissingPath('meta')
+            ->assertJsonCount(2, 'data');
 
         foreach ($response->json('data') as $row) {
             $this->assertSame($mexico->id, $row['country_id']);

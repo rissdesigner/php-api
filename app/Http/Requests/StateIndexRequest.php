@@ -2,33 +2,30 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
-
-class StateIndexRequest extends FormRequest
+class StateIndexRequest extends PaginatedIndexRequest
 {
-    public function authorize(): bool
+    /**
+     * @return list<string>
+     */
+    protected function allowedColumns(): array
     {
-        return true;
+        return ['id', 'slug', 'name', 'country_id', 'created_at', 'updated_at'];
+    }
+
+    protected function defaultSort(): string
+    {
+        return 'name';
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function rules(): array
+    protected function filterFieldRules(): array
     {
         return [
-            'filter' => ['required', 'array'],
-            'filter.country_id' => [
-                'required',
-                'integer',
-                Rule::exists('countries', 'id')->whereNull('deleted_at'),
-            ],
+            'filter.slug' => ['sometimes', 'string', 'max:10'],
+            'filter.name' => ['sometimes', 'string', 'max:255'],
+            'filter.country_id' => $this->integerListFilterRules(),
         ];
-    }
-
-    public function countryId(): int
-    {
-        return (int) $this->input('filter.country_id');
     }
 }

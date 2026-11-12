@@ -82,7 +82,7 @@ class DetailEndpointsTest extends TestCase
             ->assertJsonPath('data.phones.0.id', $phone->id)
             ->assertJsonPath('data.phones.0.phone', '5551234567')
             ->assertJsonPath('data.phones.0.country.id', $phone->country_id)
-            ->assertJsonPath('data.phones.0.country.code', $phone->country->code)
+            ->assertJsonPath('data.phones.0.country.slug', $phone->country->slug)
             ->assertJsonPath('data.deleted_at', null)
             ->assertJsonCount(1, 'data.addresses')
             ->assertJsonPath('data.addresses.0.id', $address->id)

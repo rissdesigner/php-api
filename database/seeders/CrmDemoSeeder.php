@@ -40,7 +40,7 @@ class CrmDemoSeeder extends Seeder
         $mxn = Currency::query()->where('slug', 'MXN')->firstOrFail();
         $iva16 = Tax::query()->where('slug', 'iva_16')->firstOrFail();
         $transfer = PaymentMethod::query()->where('slug', 'transfer')->firstOrFail();
-        $lostPrice = LostReason::query()->where('code', 'price')->firstOrFail();
+        $lostPrice = LostReason::query()->where('slug', 'price')->firstOrFail();
 
         $products = $this->seedProducts($mxn, $iva16, $actor);
         $contacts = Contact::query()->orderBy('id')->limit(self::CONTACTS)->get();

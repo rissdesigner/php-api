@@ -62,7 +62,21 @@ class Product extends Model
                     'products.slug',
                     '%'.$this->escapeLike((string) $value).'%'
                 ),
-                'type' => $query->where('products.type', $value),
+                'type' => $this->constrainExactOrIn(
+                    $query,
+                    'products.type',
+                    (string) $value
+                ),
+                'price_unit' => $this->constrainAmountMatch(
+                    $query,
+                    'products.price_unit',
+                    (string) $value
+                ),
+                'currency_id' => $this->constrainExactOrIn(
+                    $query,
+                    'products.currency_id',
+                    (string) $value
+                ),
                 default => null,
             };
         }

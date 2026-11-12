@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use BackedEnum;
 use Closure;
 use DateTimeImmutable;
 use Illuminate\Foundation\Http\FormRequest;
@@ -145,6 +146,36 @@ class PaginatedIndexRequest extends FormRequest
     protected function integerListFilterRules(): array
     {
         return ['sometimes', 'nullable', 'string', 'max:2000', 'regex:/^[\d\s,]+$/'];
+    }
+
+    /**
+     * Comma-separated values of a backed enum, e.g. "product,service" from a multiselect filter.
+     *
+     * @param  class-string<BackedEnum>  $enum
+     * @return list<string>
+     */
+    protected function enumListFilterRules(string $enum): array
+    {
+        return $this->valueListFilterRules(array_map(
+            fn (BackedEnum $case): string => (string) $case->value,
+            $enum::cases()
+        ));
+    }
+
+    /**
+     * Comma-separated values from a fixed set, e.g. "company,person" from a multiselect filter.
+     *
+     * @param  list<string>  $values
+     * @return list<string>
+     */
+    protected function valueListFilterRules(array $values): array
+    {
+        $value = '(?:'.implode('|', array_map(
+            fn (string $item): string => preg_quote($item, '/'),
+            $values
+        )).')';
+
+        return ['sometimes', 'nullable', 'string', 'max:255', 'regex:/^\s*'.$value.'\s*(?:,\s*'.$value.'\s*)*$/'];
     }
 
     /**

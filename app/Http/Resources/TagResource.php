@@ -15,7 +15,6 @@ class TagResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'name_spanish' => $this->name_spanish,
             'type' => $this->type?->value,
         ];
     }

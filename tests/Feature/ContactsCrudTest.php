@@ -268,8 +268,8 @@ class ContactsCrudTest extends TestCase
     public function test_it_rejects_a_business_that_does_not_match_country_or_type(): void
     {
         $actor = User::factory()->create(['role' => 'admin']);
-        $mexico = Country::query()->where('code', 'MX')->firstOrFail();
-        $usa = Country::query()->where('code', 'US')->firstOrFail();
+        $mexico = Country::query()->where('slug', 'MX')->firstOrFail();
+        $usa = Country::query()->where('slug', 'US')->firstOrFail();
         $mxPerson = ContactBusiness::query()
             ->where('country_id', $mexico->id)
             ->where('type', 'person')
@@ -305,7 +305,7 @@ class ContactsCrudTest extends TestCase
             ->getJson("/api/contact/{$contact->id}")
             ->assertOk()
             ->assertJsonPath('data.language', 'English')
-            ->assertJsonPath('data.business.code', $contact->business->code)
+            ->assertJsonPath('data.business.slug', $contact->business->slug)
             ->assertJsonPath('data.status.code', 'CN_NEW');
     }
 
@@ -457,7 +457,6 @@ class ContactsCrudTest extends TestCase
         $vip = Tag::query()->where('name', 'VIP')->where('type', 'contact')->firstOrFail();
         Tag::query()->create([
             'name' => 'Priority',
-            'name_spanish' => 'Prioridad oportunidad',
             'type' => 'opportunity',
         ]);
 
@@ -475,11 +474,10 @@ class ContactsCrudTest extends TestCase
         $this->assertEqualsCanonicalizing(['Priority', 'VIP'], $tags->pluck('name')->all());
         $this->assertSame($vip->id, $tags->firstWhere('name', 'VIP')['id']);
         $this->assertSame('contact', $tags->firstWhere('name', 'Priority')['type']);
-        $this->assertSame('Priority', $tags->firstWhere('name', 'Priority')['name_spanish']);
+        $this->assertArrayNotHasKey('name_spanish', $tags->firstWhere('name', 'Priority'));
         $this->assertSame(1, Tag::query()->where('type', 'contact')->whereRaw('LOWER(name) = ?', ['vip'])->count());
         $this->assertDatabaseHas('tags', [
             'name' => 'Priority',
-            'name_spanish' => 'Priority',
             'type' => 'contact',
             'created_by' => $actor->id,
         ]);
@@ -493,8 +491,7 @@ class ContactsCrudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.tags.0.name', 'Priority')
             ->assertJsonPath('data.tags.0.type', 'contact')
-            ->assertJsonPath('data.tags.1.name', 'VIP')
-            ->assertJsonPath('data.tags.1.name_spanish', 'VIP');
+            ->assertJsonPath('data.tags.1.name', 'VIP');
     }
 
     public function test_update_replaces_contact_tags_only_when_the_key_is_present(): void
@@ -547,7 +544,7 @@ class ContactsCrudTest extends TestCase
      */
     private function requiredContactPayload(string $type): array
     {
-        $country = Country::query()->where('code', 'MX')->firstOrFail();
+        $country = Country::query()->where('slug', 'MX')->firstOrFail();
         $business = ContactBusiness::query()
             ->where('country_id', $country->id)
             ->where('type', $type)

@@ -81,7 +81,7 @@ class CrmCatalogsTest extends TestCase
         $this->withToken($user->createToken('api')->plainTextToken)
             ->getJson('/api/catalogs/lost-reasons')
             ->assertOk()
-            ->assertJsonStructure(['data' => [['id', 'code', 'name', 'name_spanish']]]);
+            ->assertJsonStructure(['data' => [['id', 'slug', 'name', 'name_spanish']]]);
     }
 
     public function test_contacts_and_users_support_partial_search_for_forms(): void

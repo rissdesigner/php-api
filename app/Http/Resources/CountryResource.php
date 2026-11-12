@@ -15,8 +15,9 @@ class CountryResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'code' => $this->code,
+            'slug' => $this->slug,
             'calling_code' => $this->calling_code,
+            'currency_id' => $this->currency_id,
         ];
     }
 }

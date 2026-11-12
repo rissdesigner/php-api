@@ -16,7 +16,7 @@ class StateFactory extends Factory
         return [
             'country_id' => Country::factory(),
             'name' => fake()->state(),
-            'code' => strtoupper(fake()->unique()->lexify('??')),
+            'slug' => strtoupper(fake()->unique()->lexify('??')),
         ];
     }
 }

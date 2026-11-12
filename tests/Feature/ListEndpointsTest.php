@@ -115,7 +115,7 @@ class ListEndpointsTest extends TestCase
     public function test_contacts_and_customers_return_main_address_name_and_phone(): void
     {
         $user = User::factory()->create(['role' => 'admin']);
-        $mexico = Country::query()->where('code', 'MX')->firstOrFail();
+        $mexico = Country::query()->where('slug', 'MX')->firstOrFail();
         $state = State::factory()->create([
             'name' => 'Jalisco',
             'country_id' => $mexico->id,

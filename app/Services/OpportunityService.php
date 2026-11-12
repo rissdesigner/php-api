@@ -257,7 +257,6 @@ class OpportunityService
             if ($tag === null) {
                 $tag = Tag::query()->create([
                     'name' => $normalized,
-                    'name_spanish' => $normalized,
                     'type' => $type,
                     'created_by' => $actor->id,
                 ]);
