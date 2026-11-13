@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Currency;
+use App\Models\Permission;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,6 +19,7 @@ class CrmCatalogsTest extends TestCase
         $this->getJson('/api/catalogs/products')->assertUnauthorized();
         $this->getJson('/api/catalogs/taxes')->assertUnauthorized();
         $this->getJson('/api/catalogs/lost-reasons')->assertUnauthorized();
+        $this->getJson('/api/catalogs/contact-origins')->assertUnauthorized();
     }
 
     public function test_catalog_routes_require_permission(): void
@@ -82,6 +84,32 @@ class CrmCatalogsTest extends TestCase
             ->getJson('/api/catalogs/lost-reasons')
             ->assertOk()
             ->assertJsonStructure(['data' => [['id', 'slug', 'name', 'name_spanish']]]);
+    }
+
+    public function test_contact_origins_return_catalog_data(): void
+    {
+        $user = User::factory()->create(['role' => 'admin']);
+
+        $this->withToken($user->createToken('api')->plainTextToken)
+            ->getJson('/api/catalogs/contact-origins')
+            ->assertOk()
+            ->assertJsonStructure(['data' => [['id', 'code', 'name', 'name_spanish']]])
+            ->assertJsonPath('data.0.code', 'referral');
+    }
+
+    public function test_contact_form_permissions_can_read_contact_origins(): void
+    {
+        foreach (['POST_CONTACT' => 200, 'PUT_CONTACT_ID' => 200, 'GET_CONTACTS' => 403] as $slug => $status) {
+            $user = User::factory()->create(['role' => 'user']);
+            $user->permissions()->attach(Permission::query()->where('slug', $slug)->firstOrFail());
+
+            // The auth guard keeps the first resolved user; reset it so each token is honored.
+            $this->app['auth']->forgetGuards();
+
+            $this->withToken($user->createToken('api')->plainTextToken)
+                ->getJson('/api/catalogs/contact-origins')
+                ->assertStatus($status);
+        }
     }
 
     public function test_contacts_and_users_support_partial_search_for_forms(): void

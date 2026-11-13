@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\Language;
 use App\Models\Contact;
 use App\Models\ContactBusiness;
+use App\Models\ContactOrigin;
 use App\Models\Country;
 use App\Models\Event;
 use App\Models\EventType;
@@ -307,6 +308,37 @@ class ContactsCrudTest extends TestCase
             ->assertJsonPath('data.language', 'English')
             ->assertJsonPath('data.business.slug', $contact->business->slug)
             ->assertJsonPath('data.status.code', 'CN_NEW');
+    }
+
+    public function test_it_stores_updates_and_exposes_the_contact_origin(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        $web = ContactOrigin::query()->where('code', 'web')->firstOrFail();
+        $event = ContactOrigin::query()->where('code', 'event')->firstOrFail();
+
+        $id = $this->actingAsApi($actor)->postJson('/api/contact', [
+            ...$this->requiredContactPayload('person'),
+            'contact_origin_id' => $web->id,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.contact_origin_id', $web->id)
+            ->assertJsonPath('data.contact_origin.code', 'web')
+            ->json('data.id');
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$id}", ['contact_origin_id' => $event->id])
+            ->assertOk()
+            ->assertJsonPath('data.contact_origin.name_spanish', 'Evento');
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$id}", ['contact_origin_id' => null])
+            ->assertOk()
+            ->assertJsonPath('data.contact_origin_id', null);
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact/{$id}", ['contact_origin_id' => 999999])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['contact_origin_id']);
     }
 
     public function test_it_keeps_a_single_main_phone_and_address(): void

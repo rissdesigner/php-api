@@ -9,10 +9,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('events', function (Blueprint $table) {
-            $table->foreignId('contact_id')->nullable()->after('id')->constrained()->restrictOnDelete();
-        });
-
         $this->backfill();
 
         Schema::table('events', function (Blueprint $table) {
@@ -41,7 +37,7 @@ return new class extends Migration
 
         Schema::table('events', function (Blueprint $table) {
             $table->dropIndex(['contact_id', 'start_at']);
-            $table->dropConstrainedForeignId('contact_id');
+            $table->foreignId('contact_id')->nullable()->change();
         });
     }
 

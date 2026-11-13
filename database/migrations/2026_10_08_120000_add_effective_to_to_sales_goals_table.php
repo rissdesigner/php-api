@@ -1,22 +1,13 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('sales_goals', function (Blueprint $table) {
-            $table->date('effective_to')->nullable()->after('period');
-        });
+        // Column is created with sales_goals, before the audit columns.
     }
 
-    public function down(): void
-    {
-        Schema::table('sales_goals', function (Blueprint $table) {
-            $table->dropColumn('effective_to');
-        });
-    }
+    public function down(): void {}
 };

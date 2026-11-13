@@ -10,9 +10,10 @@ return new class extends Migration
     {
         Schema::create('countries', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
             $table->string('slug', 2)->unique();
+            $table->string('name');
             $table->string('calling_code', 5);
+            $table->unsignedBigInteger('currency_id')->nullable();
             $table->timestamps();
             $table->softDeletes();
         });

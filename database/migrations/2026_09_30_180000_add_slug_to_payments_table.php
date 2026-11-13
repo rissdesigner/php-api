@@ -9,10 +9,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('payments', function (Blueprint $table) {
-            $table->string('slug', 20)->nullable()->after('id');
-        });
-
         $this->backfillSlugs();
 
         Schema::table('payments', function (Blueprint $table) {
@@ -25,7 +21,7 @@ return new class extends Migration
     {
         Schema::table('payments', function (Blueprint $table) {
             $table->dropUnique(['slug']);
-            $table->dropColumn('slug');
+            $table->string('slug', 20)->nullable()->change();
         });
 
         DB::table('sequences')->where('type', 'payment')->delete();

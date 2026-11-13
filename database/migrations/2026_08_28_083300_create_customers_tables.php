@@ -10,6 +10,8 @@ return new class extends Migration
     {
         Schema::create('contacts', function (Blueprint $table) {
             $table->id();
+            // Nullable until the folio backfill; PostgreSQL keeps this position because after() is ignored.
+            $table->string('slug', 20)->nullable();
             $table->string('name');
             $table->enum('type', ['company', 'person']);
             $table->string('email')->nullable()->index();
@@ -19,6 +21,19 @@ return new class extends Migration
             $table->timestamp('client_at')->nullable()->index();
             $table->foreignId('user_id')->constrained()->restrictOnDelete();
             $table->foreignId('company_id')->nullable()->constrained('contacts')->nullOnDelete();
+            $table->foreignId('country_id')->nullable()->constrained()->restrictOnDelete();
+            $table->unsignedBigInteger('contact_business_id')->nullable();
+            $table->unsignedBigInteger('contact_status_id')->nullable();
+            $table->unsignedTinyInteger('rate')->nullable();
+            $table->string('image_profile')->nullable();
+            $table->text('notes')->nullable();
+            $table->enum('language', ['Spanish', 'English'])->default('English');
+            $table->enum('contact_method', ['email', 'phone', 'meet', 'message', 'chat'])->nullable();
+            $table->unsignedBigInteger('currency_id')->nullable();
+            $table->unsignedBigInteger('contact_origin_id')->nullable();
+            $table->string('deleted_reason', 500)->nullable();
+            $table->unsignedBigInteger('sales_goal_payment_id')->nullable();
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
             $table->softDeletes();
@@ -30,6 +45,7 @@ return new class extends Migration
             $table->foreignId('country_id')->constrained()->restrictOnDelete();
             $table->string('phone', 30);
             $table->enum('type', ['personal', 'business']);
+            $table->boolean('main')->default(false);
             $table->string('description')->nullable();
             $table->foreignId('contact_id')->constrained()->cascadeOnDelete();
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
@@ -42,6 +58,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('contact_id')->constrained()->cascadeOnDelete();
             $table->foreignId('address_id')->constrained()->cascadeOnDelete();
+            $table->boolean('main')->default(false);
             $table->softDeletes();
             $table->unique(['contact_id', 'address_id']);
         });

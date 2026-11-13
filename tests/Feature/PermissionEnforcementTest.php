@@ -33,6 +33,44 @@ class PermissionEnforcementTest extends TestCase
             ->assertOk();
     }
 
+    public function test_customers_permission_loads_the_customers_page_endpoints(): void
+    {
+        $user = User::factory()->create(['role' => 'user']);
+        $this->grantPermission($user, 'GET_CUSTOMERS');
+        $token = $user->createToken('api')->plainTextToken;
+
+        // List, its status and business filters, and the related contact options of the detail.
+        foreach (['customers', 'statuses/contact', 'catalogs/contact-businesses', 'contacts'] as $uri) {
+            $this->withToken($token)->getJson("/api/{$uri}")->assertOk();
+        }
+    }
+
+    public function test_contact_record_permissions_load_the_contact_statuses(): void
+    {
+        foreach (['GET_CONTACT_ID', 'POST_CONTACT', 'PUT_CONTACT_ID'] as $slug) {
+            $user = User::factory()->create(['role' => 'user']);
+            $this->grantPermission($user, $slug);
+
+            // The auth guard keeps the first resolved user; reset it so each token is honored.
+            $this->app['auth']->forgetGuards();
+
+            $this->withToken($user->createToken('api')->plainTextToken)
+                ->getJson('/api/statuses/contact')
+                ->assertOk();
+        }
+    }
+
+    public function test_customer_editor_without_users_permission_cannot_list_users(): void
+    {
+        $user = User::factory()->create(['role' => 'user']);
+        $this->grantPermission($user, 'GET_CUSTOMERS', 'GET_CONTACT_ID', 'POST_CONTACT', 'PUT_CONTACT_ID');
+
+        // Owner selectors fall back to the current owner; the users directory stays behind GET_USERS.
+        $this->withToken($user->createToken('api')->plainTextToken)
+            ->getJson('/api/users')
+            ->assertForbidden();
+    }
+
     public function test_profile_permission_allows_the_route(): void
     {
         $user = User::factory()->create(['role' => 'admin']);

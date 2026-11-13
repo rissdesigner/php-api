@@ -11,8 +11,8 @@ return new class extends Migration
     {
         Schema::create('permission_groups', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('parent_id')->nullable()->constrained('permission_groups')->nullOnDelete();
             $table->string('slug')->unique();
+            $table->foreignId('parent_id')->nullable()->constrained('permission_groups')->nullOnDelete();
             $table->string('name');
             $table->string('name_es');
             $table->unsignedInteger('sort_order')->default(0);
@@ -20,10 +20,7 @@ return new class extends Migration
         });
 
         Schema::table('permissions', function (Blueprint $table) {
-            $table->foreignId('permission_group_id')->nullable()->after('id')->constrained()->nullOnDelete();
-            $table->string('name_es')->default('')->after('name');
-            $table->text('description_es')->nullable()->after('description');
-            $table->unsignedInteger('sort_order')->default(0)->after('description_es');
+            $table->foreign('permission_group_id')->references('id')->on('permission_groups')->nullOnDelete();
         });
 
         Schema::create('permission_routes', function (Blueprint $table) {
@@ -44,8 +41,7 @@ return new class extends Migration
         Schema::dropIfExists('permission_routes');
 
         Schema::table('permissions', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('permission_group_id');
-            $table->dropColumn(['name_es', 'description_es', 'sort_order']);
+            $table->dropForeign(['permission_group_id']);
         });
 
         Schema::dropIfExists('permission_groups');

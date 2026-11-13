@@ -21,6 +21,14 @@ return new class extends Migration
             $table->string('password');
             $table->rememberToken();
             $table->timestamp('last_login')->nullable();
+            $table->unsignedBigInteger('address_id')->nullable();
+            $table->boolean('light_mode')->default(true);
+            $table->text('notes')->nullable();
+            $table->enum('language', ['Spanish', 'English'])->default('English');
+            $table->string('job_title', 100)->nullable();
+            $table->string('image_profile')->nullable();
+            $table->string('deleted_reason', 500)->nullable();
+            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
             $table->softDeletes();
             $table->index(['role', 'name']);

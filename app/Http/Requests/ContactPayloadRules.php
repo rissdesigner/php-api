@@ -6,6 +6,7 @@ use App\Enums\ContactMethod;
 use App\Enums\Language;
 use App\Models\Contact;
 use App\Models\ContactBusiness;
+use App\Models\ContactOrigin;
 use App\Models\Country;
 use App\Models\Status;
 use App\Models\User;
@@ -42,6 +43,7 @@ trait ContactPayloadRules
             ],
             'country_id' => [$presence, 'integer', Rule::exists(Country::class, 'id')],
             'contact_business_id' => [$presence, 'integer', Rule::exists(ContactBusiness::class, 'id')],
+            'contact_origin_id' => ['sometimes', 'nullable', 'integer', Rule::exists(ContactOrigin::class, 'id')->whereNull('deleted_at')],
             'status_id' => ['sometimes', 'integer', Rule::exists(Status::class, 'id')],
             'score' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:5'],
             'notes' => ['sometimes', 'nullable', 'string'],

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ContactBusinessController;
+use App\Http\Controllers\ContactOriginController;
 use App\Http\Controllers\CountryController;
 use App\Http\Controllers\CurrencyController;
 use App\Http\Controllers\LostReasonController;
@@ -13,6 +14,7 @@ Route::prefix('catalogs')->group(function () {
     Route::get('/countries', [CountryController::class, 'catalog']);
     Route::get('/states', [StateController::class, 'catalog']);
     Route::get('/contact-businesses', [ContactBusinessController::class, 'catalog']);
+    Route::get('/contact-origins', [ContactOriginController::class, 'catalog']);
     Route::get('/currencies', [CurrencyController::class, 'catalog']);
     Route::get('/products', [ProductController::class, 'catalog']);
     Route::get('/taxes', [TaxController::class, 'catalog']);

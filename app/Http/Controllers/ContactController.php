@@ -91,6 +91,7 @@ class ContactController extends Controller
         $contact->load([
             'user:id,name,login',
             'business',
+            'contactOrigin',
             'status',
             'phones.country',
             'addresses.country',

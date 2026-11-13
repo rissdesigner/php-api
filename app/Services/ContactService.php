@@ -201,7 +201,7 @@ class ContactService
         $attributes = ['updated_by' => $actor->id];
         $fields = [
             'name', 'type', 'email', 'job_title', 'tax_id', 'description', 'client_at',
-            'company_id', 'country_id', 'contact_business_id', 'status_id', 'score',
+            'company_id', 'country_id', 'contact_business_id', 'contact_origin_id', 'status_id', 'score',
             'notes', 'language', 'contact_method',
         ];
 

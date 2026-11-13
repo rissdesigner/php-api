@@ -38,8 +38,8 @@ return new class extends Migration
             $table->string('slug', 50)->unique();
             $table->string('name', 100);
             $table->string('name_spanish', 100);
-            $table->timestamp('created_at')->useCurrent();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('created_at')->useCurrent();
             $table->softDeletes();
         });
 
@@ -48,17 +48,17 @@ return new class extends Migration
             $table->string('name');
             $table->string('name_spanish');
             $table->enum('type', ['contact', 'opportunity', 'product']);
-            $table->timestamp('created_at')->useCurrent();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('created_at')->useCurrent();
             $table->softDeletes();
             $table->unique(['name', 'type']);
         });
 
         Schema::create('products', function (Blueprint $table) {
             $table->id();
+            $table->string('slug')->unique();
             $table->enum('type', ['product', 'service']);
             $table->string('name');
-            $table->string('slug')->unique();
             $table->text('description')->nullable();
             $table->foreignId('currency_id')->constrained()->restrictOnDelete();
             $table->decimal('price_unit', 14, 2);

@@ -9,9 +9,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('events', function (Blueprint $table) {
-            $table->unsignedInteger('duration_seconds')->nullable()->after('start_at');
-        });
+        if (! Schema::hasColumn('events', 'duration_minutes')) {
+            return;
+        }
+
+        if (! Schema::hasColumn('events', 'duration_seconds')) {
+            Schema::table('events', function (Blueprint $table) {
+                $table->unsignedInteger('duration_seconds')->nullable();
+            });
+        }
 
         DB::table('events')->whereNotNull('duration_minutes')->update([
             'duration_seconds' => DB::raw('duration_minutes * 60'),

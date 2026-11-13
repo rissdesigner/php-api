@@ -282,7 +282,14 @@ class PermissionCatalogSeeder extends Seeder
                     'View the established customers list.',
                     'Ver el listado de clientes ya establecidos.',
                     2,
-                    [$this->route('GET', 'customers')]
+                    [
+                        $this->route('GET', 'customers'),
+                        // The customer detail lists contacts to link as related contacts.
+                        $this->route('GET', 'contacts'),
+                        // Status and business filters of the customers list.
+                        $this->route('GET', 'statuses/{statusType}'),
+                        $this->route('GET', 'catalogs/contact-businesses'),
+                    ]
                 ),
                 $this->permission(
                     'GET_CONTACT_ID',
@@ -293,6 +300,7 @@ class PermissionCatalogSeeder extends Seeder
                     3,
                     [
                         $this->route('GET', 'contact/{contact}'),
+                        $this->route('GET', 'statuses/{statusType}'),
                         $this->route('GET', 'tags'),
                         $this->route('GET', 'catalogs/countries'),
                         $this->route('GET', 'catalogs/states'),
@@ -308,9 +316,11 @@ class PermissionCatalogSeeder extends Seeder
                     4,
                     [
                         $this->route('POST', 'contact'),
+                        $this->route('GET', 'statuses/{statusType}'),
                         $this->route('GET', 'catalogs/countries'),
                         $this->route('GET', 'catalogs/states'),
                         $this->route('GET', 'catalogs/contact-businesses'),
+                        $this->route('GET', 'catalogs/contact-origins'),
                     ]
                 ),
                 $this->permission(
@@ -325,9 +335,11 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('POST', 'contact/{contact}/image'),
                         $this->route('DELETE', 'contact/{contact}/image'),
                         $this->route('POST', 'contact/{contact}/status'),
+                        $this->route('GET', 'statuses/{statusType}'),
                         $this->route('GET', 'catalogs/countries'),
                         $this->route('GET', 'catalogs/states'),
                         $this->route('GET', 'catalogs/contact-businesses'),
+                        $this->route('GET', 'catalogs/contact-origins'),
                     ]
                 ),
                 $this->permission(

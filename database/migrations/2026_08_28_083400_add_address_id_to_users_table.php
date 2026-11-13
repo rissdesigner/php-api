@@ -9,14 +9,14 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->foreignId('address_id')->nullable()->after('last_login')->constrained()->nullOnDelete();
+            $table->foreign('address_id')->references('id')->on('addresses')->nullOnDelete();
         });
     }
 
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('address_id');
+            $table->dropForeign(['address_id']);
         });
     }
 };

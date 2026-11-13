@@ -9,10 +9,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('payments', function (Blueprint $table) {
-            $table->foreignId('contact_id')->nullable()->after('invoice_id')->constrained()->restrictOnDelete();
-        });
-
         // Existing payments take the contact of their invoice before the column becomes required.
         DB::table('payments')
             ->whereNull('contact_id')
@@ -28,7 +24,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('payments', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('contact_id');
+            $table->foreignId('contact_id')->nullable()->change();
         });
     }
 };

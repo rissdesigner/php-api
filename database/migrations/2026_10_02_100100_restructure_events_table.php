@@ -22,14 +22,10 @@ return new class extends Migration
         (new StatusSeeder)->run();
 
         Schema::table('events', function (Blueprint $table) {
-            $table->foreignId('event_type_id')->nullable()->after('name')->constrained()->restrictOnDelete();
-            $table->foreignId('status_id')->nullable()->after('event_type_id')->constrained('statuses')->restrictOnDelete();
-            $table->string('direction', 20)->nullable()->after('status_id');
-            $table->string('outcome', 30)->nullable()->after('direction');
-            $table->unsignedSmallInteger('duration_minutes')->nullable()->after('start_at');
-            $table->dateTime('completed_at')->nullable()->after('end_at');
-            $table->foreignId('sale_id')->nullable()->after('location')->constrained()->nullOnDelete();
-            $table->foreignId('opportunity_id')->nullable()->after('sale_id')->constrained()->nullOnDelete();
+            $table->foreign('event_type_id')->references('id')->on('event_types')->restrictOnDelete();
+            $table->foreign('status_id')->references('id')->on('statuses')->restrictOnDelete();
+            $table->foreign('sale_id')->references('id')->on('sales')->nullOnDelete();
+            $table->foreign('opportunity_id')->references('id')->on('opportunities')->nullOnDelete();
         });
 
         $this->backfill();
@@ -40,8 +36,8 @@ return new class extends Migration
         });
 
         Schema::table('events', function (Blueprint $table) {
-            $table->foreignId('event_type_id')->nullable(false)->change();
-            $table->foreignId('status_id')->nullable(false)->change();
+            $table->unsignedBigInteger('event_type_id')->nullable(false)->change();
+            $table->unsignedBigInteger('status_id')->nullable(false)->change();
         });
     }
 
@@ -65,11 +61,15 @@ return new class extends Migration
 
         Schema::table('events', function (Blueprint $table) {
             $table->string('type')->nullable(false)->change();
-            $table->dropConstrainedForeignId('opportunity_id');
-            $table->dropConstrainedForeignId('sale_id');
-            $table->dropConstrainedForeignId('status_id');
-            $table->dropConstrainedForeignId('event_type_id');
-            $table->dropColumn(['direction', 'outcome', 'duration_minutes', 'completed_at']);
+            $table->dropForeign(['opportunity_id']);
+            $table->dropForeign(['sale_id']);
+            $table->dropForeign(['status_id']);
+            $table->dropForeign(['event_type_id']);
+        });
+
+        Schema::table('events', function (Blueprint $table) {
+            $table->unsignedBigInteger('event_type_id')->nullable()->change();
+            $table->unsignedBigInteger('status_id')->nullable()->change();
         });
 
         DB::table('statuses')->where('type', 'event')->delete();
@@ -92,7 +92,7 @@ return new class extends Migration
             DB::table('events')->where('id', $event->id)->update([
                 'event_type_id' => $types[$event->type] ?? $types['other'],
                 'status_id' => $statuses[$code],
-                'duration_minutes' => $duration,
+                'duration_seconds' => $duration !== null ? $duration * 60 : null,
                 'completed_at' => $code === 'EV_COMPLETED' ? ($event->end_at ?? $event->start_at) : null,
             ]);
         });

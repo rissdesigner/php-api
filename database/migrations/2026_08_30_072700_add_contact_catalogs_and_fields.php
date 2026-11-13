@@ -20,6 +20,9 @@ return new class extends Migration
             $table->string('name_spanish');
             $table->unsignedInteger('order');
             $table->unsignedInteger('priority');
+            $table->string('color', 7)->nullable();
+            $table->string('type')->default('contact');
+            $table->string('status')->default('active');
             $table->timestamp('created_at')->useCurrent();
             $table->softDeletes();
         });
@@ -39,23 +42,16 @@ return new class extends Migration
         (new ContactBusinessSeeder)->run();
 
         Schema::table('contacts', function (Blueprint $table) {
-            $table->foreignId('country_id')->nullable()->after('company_id')->constrained()->restrictOnDelete();
-            $table->foreignId('contact_business_id')->nullable()->after('country_id')->constrained()->restrictOnDelete();
-            $table->foreignId('contact_status_id')->nullable()->after('contact_business_id')->constrained()->restrictOnDelete();
-            $table->string('image_profile')->nullable()->after('contact_status_id');
-            $table->text('notes')->nullable()->after('image_profile');
-            $table->enum('language', ['Spanish', 'English'])->default('English')->after('notes');
-            $table->enum('contact_method', ['email', 'phone', 'meet', 'message', 'chat'])->nullable()->after('language');
+            $table->foreign('contact_business_id')->references('id')->on('contact_businesses')->restrictOnDelete();
+            $table->foreign('contact_status_id')->references('id')->on('contact_statuses')->restrictOnDelete();
         });
     }
 
     public function down(): void
     {
         Schema::table('contacts', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('contact_status_id');
-            $table->dropConstrainedForeignId('contact_business_id');
-            $table->dropConstrainedForeignId('country_id');
-            $table->dropColumn(['image_profile', 'notes', 'language', 'contact_method']);
+            $table->dropForeign(['contact_status_id']);
+            $table->dropForeign(['contact_business_id']);
         });
 
         Schema::dropIfExists('contact_businesses');

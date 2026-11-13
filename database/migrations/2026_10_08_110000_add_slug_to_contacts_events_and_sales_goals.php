@@ -19,10 +19,6 @@ return new class extends Migration
     public function up(): void
     {
         foreach (self::TABLES as $table => [$type, $prefix]) {
-            Schema::table($table, function (Blueprint $blueprint) {
-                $blueprint->string('slug', 20)->nullable()->after('id');
-            });
-
             $this->backfillSlugs($table, $type, $prefix);
 
             Schema::table($table, function (Blueprint $blueprint) {
@@ -37,7 +33,7 @@ return new class extends Migration
         foreach (self::TABLES as $table => [$type]) {
             Schema::table($table, function (Blueprint $blueprint) {
                 $blueprint->dropUnique(['slug']);
-                $blueprint->dropColumn('slug');
+                $blueprint->string('slug', 20)->nullable()->change();
             });
 
             DB::table('sequences')->where('type', $type)->delete();

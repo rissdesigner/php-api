@@ -10,9 +10,9 @@ return new class extends Migration
     {
         Schema::create('states', function (Blueprint $table) {
             $table->id();
+            $table->string('slug', 10);
             $table->foreignId('country_id')->constrained()->cascadeOnDelete();
             $table->string('name');
-            $table->string('slug', 10);
             $table->timestamps();
             $table->softDeletes();
             $table->unique(['country_id', 'slug']);

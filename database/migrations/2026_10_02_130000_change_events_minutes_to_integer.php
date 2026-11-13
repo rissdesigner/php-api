@@ -2,9 +2,7 @@
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -12,13 +10,7 @@ return new class extends Migration
     {
         $this->moveTextMinutesToNotes();
 
-        Schema::table('events', function (Blueprint $table) {
-            $table->dropColumn('minutes');
-        });
-
-        Schema::table('events', function (Blueprint $table) {
-            $table->unsignedInteger('minutes')->nullable()->after('end_at');
-        });
+        DB::statement('ALTER TABLE events ALTER COLUMN minutes TYPE integer USING NULL');
 
         DB::table('events')->whereNotNull('end_at')->orderBy('id')->each(function (object $event): void {
             $minutes = (int) CarbonImmutable::parse($event->start_at)->diffInMinutes($event->end_at);
@@ -29,13 +21,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('events', function (Blueprint $table) {
-            $table->dropColumn('minutes');
-        });
-
-        Schema::table('events', function (Blueprint $table) {
-            $table->text('minutes')->nullable()->after('completed_at');
-        });
+        DB::statement('ALTER TABLE events ALTER COLUMN minutes TYPE text USING minutes::text');
     }
 
     /**

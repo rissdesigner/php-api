@@ -15,8 +15,11 @@ return new class extends Migration
     {
         Schema::create('sales_goals', function (Blueprint $table) {
             $table->id();
+            // Nullable until the folio backfill; PostgreSQL keeps this position because after() is ignored.
+            $table->string('slug', 20)->nullable();
             $table->foreignId('user_id')->constrained()->restrictOnDelete();
             $table->date('period');
+            $table->date('effective_to')->nullable();
             $table->decimal('bonus_amount', 14, 2)->default(0);
             $table->decimal('threshold_percent', 5, 2)->default(50);
             $table->decimal('commission_percent', 5, 2)->default(0);
@@ -84,7 +87,7 @@ return new class extends Migration
 
         foreach (self::APPLIED_TABLES as $applied) {
             Schema::table($applied, function (Blueprint $table) {
-                $table->foreignId('sales_goal_payment_id')->nullable()->constrained()->nullOnDelete();
+                $table->foreign('sales_goal_payment_id')->references('id')->on('sales_goal_payments')->nullOnDelete();
             });
         }
     }
@@ -93,7 +96,7 @@ return new class extends Migration
     {
         foreach (self::APPLIED_TABLES as $applied) {
             Schema::table($applied, function (Blueprint $table) {
-                $table->dropConstrainedForeignId('sales_goal_payment_id');
+                $table->dropForeign(['sales_goal_payment_id']);
             });
         }
 

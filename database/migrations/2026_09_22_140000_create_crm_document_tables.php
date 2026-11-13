@@ -21,8 +21,9 @@ return new class extends Migration
             $table->id();
             $table->string('slug', 20)->unique();
             $table->foreignId('contact_id')->constrained()->restrictOnDelete();
-            $table->timestamp('created_at')->useCurrent();
+            $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('created_at')->useCurrent();
             $table->softDeletes();
         });
 
@@ -42,8 +43,10 @@ return new class extends Migration
             $table->foreignId('lost_reason_id')->nullable()->constrained()->nullOnDelete();
             $table->date('expected_close_date')->nullable();
             $table->timestamp('closed_at')->nullable();
-            $table->timestamps();
+            $table->string('deleted_reason', 500)->nullable();
+            $table->unsignedBigInteger('sales_goal_payment_id')->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamps();
             $table->softDeletes();
         });
 
@@ -108,6 +111,8 @@ return new class extends Migration
             $table->decimal('tax', 14, 2)->default(0);
             $table->decimal('total', 14, 2)->default(0);
             $table->text('notes')->nullable();
+            $table->string('deleted_reason', 500)->nullable();
+            $table->unsignedBigInteger('sales_goal_payment_id')->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
             $table->softDeletes();
@@ -145,6 +150,7 @@ return new class extends Migration
             $table->foreignId('quote_id')->nullable()->constrained()->nullOnDelete();
             $table->date('invoice_date');
             $table->date('due_date');
+            $table->timestamp('paid_at')->nullable()->index();
             $table->foreignId('status_id')->constrained('statuses')->restrictOnDelete();
             $table->foreignId('currency_id')->constrained()->restrictOnDelete();
             $table->decimal('exchange_rate', 14, 6);
@@ -154,6 +160,8 @@ return new class extends Migration
             $table->decimal('tax', 14, 2)->default(0);
             $table->decimal('total', 14, 2)->default(0);
             $table->text('notes')->nullable();
+            $table->string('deleted_reason', 500)->nullable();
+            $table->unsignedBigInteger('sales_goal_payment_id')->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
             $table->softDeletes();
@@ -188,14 +196,18 @@ return new class extends Migration
             $table->foreignId('invoice_id')->constrained()->cascadeOnDelete();
             $table->string('path', 500);
             $table->string('original_name');
-            $table->timestamp('created_at')->useCurrent();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('created_at')->useCurrent();
             $table->softDeletes();
         });
 
         Schema::create('payments', function (Blueprint $table) {
             $table->id();
+            // Nullable until the folio backfill; PostgreSQL keeps this position because after() is ignored.
+            $table->string('slug', 20)->nullable();
             $table->foreignId('invoice_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('contact_id')->nullable()->constrained()->restrictOnDelete();
+            $table->foreignId('sale_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('status_id')->constrained('statuses')->restrictOnDelete();
             $table->date('payment_date');
             $table->decimal('amount', 14, 2);
@@ -204,6 +216,7 @@ return new class extends Migration
             $table->foreignId('payment_method_id')->constrained()->restrictOnDelete();
             $table->string('reference', 100)->nullable();
             $table->text('notes')->nullable();
+            $table->string('deleted_reason', 500)->nullable();
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('created_at')->useCurrent();
             $table->softDeletes();

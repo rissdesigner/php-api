@@ -10,12 +10,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('countries', function (Blueprint $table) {
-            $table->foreignId('currency_id')->nullable()->after('calling_code')->constrained()->nullOnDelete();
+            $table->foreign('currency_id')->references('id')->on('currencies')->nullOnDelete();
         });
 
         Schema::table('contacts', function (Blueprint $table) {
-            $table->foreignId('currency_id')->nullable()->after('status_id')->constrained()->nullOnDelete();
-            $table->foreignId('contact_origin_id')->nullable()->after('currency_id')->constrained()->nullOnDelete();
+            $table->foreign('currency_id')->references('id')->on('currencies')->nullOnDelete();
+            $table->foreign('contact_origin_id')->references('id')->on('contact_origins')->nullOnDelete();
         });
 
         Schema::create('contact_tags', function (Blueprint $table) {
@@ -34,12 +34,12 @@ return new class extends Migration
         Schema::dropIfExists('contact_tags');
 
         Schema::table('contacts', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('contact_origin_id');
-            $table->dropConstrainedForeignId('currency_id');
+            $table->dropForeign(['contact_origin_id']);
+            $table->dropForeign(['currency_id']);
         });
 
         Schema::table('countries', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('currency_id');
+            $table->dropForeign(['currency_id']);
         });
     }
 };
