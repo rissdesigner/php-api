@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\DestroyRequest;
 use App\Http\Requests\QuoteIndexRequest;
+use App\Http\Requests\QuoteStatusUpdateRequest;
 use App\Http\Requests\QuoteStoreRequest;
 use App\Http\Requests\QuoteUpdateRequest;
 use App\Http\Resources\QuoteDetailResource;
@@ -57,6 +58,13 @@ class QuoteController extends Controller
     public function update(QuoteUpdateRequest $request, Quote $quote): QuoteDetailResource
     {
         $quote = $this->quotes->update($quote, $request->validated(), $request->user());
+
+        return new QuoteDetailResource($this->loadDetail($quote));
+    }
+
+    public function updateStatus(QuoteStatusUpdateRequest $request, Quote $quote): QuoteDetailResource
+    {
+        $quote = $this->quotes->updateStatus($quote, (int) $request->validated('status_id'), $request->user());
 
         return new QuoteDetailResource($this->loadDetail($quote));
     }

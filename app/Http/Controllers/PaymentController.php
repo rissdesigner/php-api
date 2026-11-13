@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\DestroyRequest;
 use App\Http\Requests\PaymentIndexRequest;
+use App\Http\Requests\PaymentStatusUpdateRequest;
 use App\Http\Requests\PaymentStoreRequest;
 use App\Http\Requests\PaymentUpdateRequest;
 use App\Http\Resources\PaymentResource;
@@ -48,6 +49,13 @@ class PaymentController extends Controller
     public function update(PaymentUpdateRequest $request, Payment $payment): PaymentResource
     {
         $payment = $this->payments->update($payment, $request->validated(), $request->user());
+
+        return new PaymentResource($payment->load($this->relations()));
+    }
+
+    public function updateStatus(PaymentStatusUpdateRequest $request, Payment $payment): PaymentResource
+    {
+        $payment = $this->payments->updateStatus($payment, (int) $request->validated('status_id'), $request->user());
 
         return new PaymentResource($payment->load($this->relations()));
     }

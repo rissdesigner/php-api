@@ -615,6 +615,7 @@ class PermissionCatalogSeeder extends Seeder
                     3,
                     [
                         $this->route('PUT', 'quote/{quote}'),
+                        $this->route('POST', 'quote/{quote}/status'),
                         $this->route('GET', 'catalogs/currencies'),
                         $this->route('GET', 'catalogs/products'),
                         $this->route('GET', 'catalogs/taxes'),
@@ -711,6 +712,7 @@ class PermissionCatalogSeeder extends Seeder
                     3,
                     [
                         $this->route('PUT', 'invoice/{invoice}'),
+                        $this->route('POST', 'invoice/{invoice}/status'),
                         $this->route('POST', 'invoice/{invoice}/attachment'),
                         $this->route('DELETE', 'invoice/{invoice}/attachment/{attachment}'),
                         $this->route('GET', 'catalogs/currencies'),
@@ -780,6 +782,7 @@ class PermissionCatalogSeeder extends Seeder
                     3,
                     [
                         $this->route('PUT', 'payment/{payment}'),
+                        $this->route('POST', 'payment/{payment}/status'),
                         $this->route('GET', 'catalogs/currencies'),
                     ]
                 ),

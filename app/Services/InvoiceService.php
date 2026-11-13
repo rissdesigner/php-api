@@ -149,6 +149,31 @@ class InvoiceService
         });
     }
 
+    /**
+     * Changes only the status: items, totals and exchange rate stay as they are.
+     */
+    public function updateStatus(Invoice $invoice, int $statusId, User $actor): Invoice
+    {
+        return DB::transaction(function () use ($invoice, $statusId, $actor): Invoice {
+            $previous = $invoice->status;
+            $status = $this->resolveStatus($statusId);
+
+            if ((int) $invoice->status_id === $status->id) {
+                return $invoice;
+            }
+
+            $this->assertPaidStatusCanChange($invoice, $previous, true);
+
+            $invoice->update([
+                'status_id' => $status->id,
+                'paid_at' => $this->resolvePaidAt($invoice, $status),
+            ]);
+            $this->logs->recordStatusChange($invoice->sale_id, $previous, $status, $actor);
+
+            return $invoice;
+        });
+    }
+
     public function destroy(Invoice $invoice, User $actor, string $reason): void
     {
         if ($invoice->status()->lifecycle(StatusLifecycle::Completed)->exists()) {

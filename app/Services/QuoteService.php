@@ -102,10 +102,8 @@ class QuoteService
             $status = $this->resolveStatus($data['status_id']);
             $statusChanged = (int) $quote->status_id !== $status->id;
 
-            if ($statusChanged && $previous?->status === StatusLifecycle::Completed && $quote->hasBlockingInvoice()) {
-                throw ValidationException::withMessages([
-                    'status_id' => __('The status cannot be changed while there is an active invoice.'),
-                ]);
+            if ($statusChanged) {
+                $this->assertStatusCanChange($quote, $previous);
             }
 
             $currency = Currency::query()->findOrFail($data['currency_id']);
@@ -143,6 +141,37 @@ class QuoteService
 
             return $quote->load('items.taxes');
         });
+    }
+
+    /**
+     * Changes only the status: items, totals and exchange rate stay as they are.
+     */
+    public function updateStatus(Quote $quote, int $statusId, User $actor): Quote
+    {
+        return DB::transaction(function () use ($quote, $statusId, $actor): Quote {
+            $previous = $quote->status;
+            $status = $this->resolveStatus($statusId);
+
+            if ((int) $quote->status_id === $status->id) {
+                return $quote;
+            }
+
+            $this->assertStatusCanChange($quote, $previous);
+
+            $quote->update(['status_id' => $status->id]);
+            $this->logs->recordStatusChange($quote->sale_id, $previous, $status, $actor);
+
+            return $quote;
+        });
+    }
+
+    private function assertStatusCanChange(Quote $quote, ?Status $previous): void
+    {
+        if ($previous?->status === StatusLifecycle::Completed && $quote->hasBlockingInvoice()) {
+            throw ValidationException::withMessages([
+                'status_id' => __('The status cannot be changed while there is an active invoice.'),
+            ]);
+        }
     }
 
     public function destroy(Quote $quote, User $actor, string $reason): void

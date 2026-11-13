@@ -86,6 +86,27 @@ class PaymentService
         });
     }
 
+    /**
+     * Changes only the status, then re-syncs the linked invoice like a full update does.
+     */
+    public function updateStatus(Payment $payment, int $statusId, User $actor): Payment
+    {
+        return DB::transaction(function () use ($payment, $statusId, $actor): Payment {
+            $status = $this->resolveStatus($statusId);
+
+            if ((int) $payment->status_id === $status->id) {
+                return $payment;
+            }
+
+            $invoice = $this->lockInvoices([$payment->invoice_id])->first();
+
+            $payment->update(['status_id' => $status->id]);
+            $this->settleInvoice($invoice, $payment, $status, $actor);
+
+            return $payment;
+        });
+    }
+
     public function destroy(Payment $payment, User $actor, string $reason): void
     {
         DB::transaction(function () use ($payment, $actor, $reason): void {

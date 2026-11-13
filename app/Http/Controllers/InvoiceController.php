@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\DestroyRequest;
 use App\Http\Requests\InvoiceAttachmentStoreRequest;
 use App\Http\Requests\InvoiceIndexRequest;
+use App\Http\Requests\InvoiceStatusUpdateRequest;
 use App\Http\Requests\InvoiceStoreRequest;
 use App\Http\Requests\InvoiceUpdateRequest;
 use App\Http\Resources\InvoiceDetailResource;
@@ -60,6 +61,13 @@ class InvoiceController extends Controller
     public function update(InvoiceUpdateRequest $request, Invoice $invoice): InvoiceDetailResource
     {
         $invoice = $this->invoices->update($invoice, $request->validated(), $request->user());
+
+        return new InvoiceDetailResource($this->loadDetail($invoice));
+    }
+
+    public function updateStatus(InvoiceStatusUpdateRequest $request, Invoice $invoice): InvoiceDetailResource
+    {
+        $invoice = $this->invoices->updateStatus($invoice, (int) $request->validated('status_id'), $request->user());
 
         return new InvoiceDetailResource($this->loadDetail($invoice));
     }
