@@ -201,7 +201,7 @@ class ContactService
         $attributes = ['updated_by' => $actor->id];
         $fields = [
             'name', 'type', 'email', 'job_title', 'tax_id', 'description', 'client_at',
-            'company_id', 'country_id', 'contact_business_id', 'contact_origin_id', 'status_id', 'score',
+            'company_contact_id', 'country_id', 'contact_business_id', 'contact_origin_id', 'status_id', 'score',
             'notes', 'language', 'contact_method',
         ];
 
@@ -268,7 +268,7 @@ class ContactService
         }
 
         $query->update([
-            'company_id' => null,
+            'company_contact_id' => null,
             'updated_by' => $actor->id,
         ]);
     }
@@ -287,7 +287,7 @@ class ContactService
         }
 
         $related->update([
-            'company_id' => $contact->id,
+            'company_contact_id' => $contact->id,
             'updated_by' => $actor->id,
         ]);
 
@@ -316,7 +316,7 @@ class ContactService
             'type' => $payload['type'],
             'email' => $payload['email'] ?? null,
             'job_title' => $payload['job_title'] ?? null,
-            'company_id' => $contact->id,
+            'company_contact_id' => $contact->id,
             'country_id' => $contact->country_id,
             'language' => $contact->language ?? Language::English,
             'contact_method' => $contact->contact_method,

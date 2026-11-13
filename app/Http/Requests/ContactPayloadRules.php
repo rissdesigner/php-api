@@ -34,7 +34,7 @@ trait ContactPayloadRules
             'description' => ['sometimes', 'nullable', 'string'],
             'client_at' => ['sometimes', 'nullable', 'date'],
             'user_id' => ['sometimes', 'integer', Rule::exists(User::class, 'id')],
-            'company_id' => [
+            'company_contact_id' => [
                 'sometimes',
                 'nullable',
                 'integer',

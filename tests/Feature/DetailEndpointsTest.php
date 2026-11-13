@@ -50,7 +50,7 @@ class DetailEndpointsTest extends TestCase
         ]);
         $child = Contact::factory()->person()->create([
             'user_id' => $user->id,
-            'company_id' => $company->id,
+            'company_contact_id' => $company->id,
             'name' => 'Jane Doe',
         ]);
         $phone = ContactPhone::factory()->create([
@@ -78,6 +78,8 @@ class DetailEndpointsTest extends TestCase
             ->assertJsonPath('data.name', 'Acme Inc')
             ->assertJsonPath('data.user_login', 'owner')
             ->assertJsonPath('data.user_name', 'Owner')
+            ->assertJsonPath('data.company_contact_id', null)
+            ->assertJsonPath('data.company_name', null)
             ->assertJsonCount(1, 'data.phones')
             ->assertJsonPath('data.phones.0.id', $phone->id)
             ->assertJsonPath('data.phones.0.phone', '5551234567')
@@ -101,6 +103,12 @@ class DetailEndpointsTest extends TestCase
             ->assertJsonCount(1, 'data.events')
             ->assertJsonPath('data.events.0.id', $event->id)
             ->assertJsonPath('data.events.0.contact_id', $company->id);
+
+        $this->withToken($user->createToken('api')->plainTextToken)
+            ->getJson("/api/contact/{$child->id}")
+            ->assertOk()
+            ->assertJsonPath('data.company_contact_id', $company->id)
+            ->assertJsonPath('data.company_name', 'Acme Inc');
     }
 
     public function test_contact_detail_returns_empty_relation_arrays(): void

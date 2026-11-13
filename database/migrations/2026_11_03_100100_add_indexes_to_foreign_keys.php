@@ -18,7 +18,7 @@ return new class extends Migration
         'contact_logs' => ['created_by', 'updated_by'],
         'contact_phones' => ['country_id', 'updated_by'],
         'contact_tags' => ['tag_id'],
-        'contacts' => ['company_id', 'contact_business_id', 'contact_origin_id', 'country_id', 'created_by', 'currency_id', 'sales_goal_payment_id', 'status_id', 'updated_by', 'user_id'],
+        'contacts' => ['company_contact_id', 'contact_business_id', 'contact_origin_id', 'country_id', 'created_by', 'currency_id', 'sales_goal_payment_id', 'status_id', 'updated_by', 'user_id'],
         'countries' => ['currency_id'],
         'event_time_logs' => ['event_id'],
         'events' => ['created_by', 'event_type_id', 'opportunity_id', 'sale_id', 'sales_goal_payment_id', 'status_id', 'updated_by', 'user_id'],

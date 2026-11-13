@@ -126,7 +126,7 @@ class ContactsCrudTest extends TestCase
             ->assertJsonValidationErrors(['tax_id']);
     }
 
-    public function test_company_id_must_be_an_existing_company_and_not_self(): void
+    public function test_company_contact_id_must_be_an_existing_company_and_not_self(): void
     {
         $actor = User::factory()->create(['role' => 'admin']);
         $person = Contact::factory()->person()->create(['user_id' => $actor->id]);
@@ -136,15 +136,15 @@ class ContactsCrudTest extends TestCase
             ->postJson('/api/contact', [
                 ...$this->requiredContactPayload('person'),
                 'name' => 'Child',
-                'company_id' => $person->id,
+                'company_contact_id' => $person->id,
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['company_id']);
+            ->assertJsonValidationErrors(['company_contact_id']);
 
         $this->actingAsApi($actor)
-            ->putJson("/api/contact/{$company->id}", ['company_id' => $company->id])
+            ->putJson("/api/contact/{$company->id}", ['company_contact_id' => $company->id])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['company_id']);
+            ->assertJsonValidationErrors(['company_contact_id']);
     }
 
     public function test_it_syncs_nested_relations_and_soft_deletes_removed_items(): void
@@ -411,11 +411,11 @@ class ContactsCrudTest extends TestCase
         $names = collect($response->json('data.contacts'))->pluck('name')->sort()->values();
 
         $this->assertSame(['Ada', 'Pat'], $names->all());
-        $this->assertSame($companyId, $existing->fresh()->company_id);
+        $this->assertSame($companyId, $existing->fresh()->company_contact_id);
 
         $created = Contact::query()->where('name', 'Ada')->first();
         $this->assertNotNull($created);
-        $this->assertSame($companyId, $created->company_id);
+        $this->assertSame($companyId, $created->company_contact_id);
         $this->assertSame('ada@acme.com', $created->email);
         $this->assertSame(Contact::query()->find($companyId)->country_id, $created->country_id);
     }
@@ -426,12 +426,12 @@ class ContactsCrudTest extends TestCase
         $company = Contact::factory()->company()->create(['user_id' => $actor->id]);
         $kept = Contact::factory()->person()->create([
             'user_id' => $actor->id,
-            'company_id' => $company->id,
+            'company_contact_id' => $company->id,
             'name' => 'Keep',
         ]);
         $dropped = Contact::factory()->person()->create([
             'user_id' => $actor->id,
-            'company_id' => $company->id,
+            'company_contact_id' => $company->id,
             'name' => 'Drop',
         ]);
 
@@ -443,8 +443,8 @@ class ContactsCrudTest extends TestCase
             ->assertJsonCount(1, 'data.contacts')
             ->assertJsonPath('data.contacts.0.id', $kept->id);
 
-        $this->assertSame($company->id, $kept->fresh()->company_id);
-        $this->assertNull($dropped->fresh()->company_id);
+        $this->assertSame($company->id, $kept->fresh()->company_contact_id);
+        $this->assertNull($dropped->fresh()->company_contact_id);
         $this->assertNotSoftDeleted($dropped);
     }
 
@@ -454,7 +454,7 @@ class ContactsCrudTest extends TestCase
         $company = Contact::factory()->company()->create(['user_id' => $actor->id]);
         $child = Contact::factory()->person()->create([
             'user_id' => $actor->id,
-            'company_id' => $company->id,
+            'company_contact_id' => $company->id,
         ]);
 
         $this->actingAsApi($actor)
@@ -462,7 +462,7 @@ class ContactsCrudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.contacts', []);
 
-        $this->assertNull($child->fresh()->company_id);
+        $this->assertNull($child->fresh()->company_contact_id);
         $this->assertNotSoftDeleted($child);
     }
 
@@ -472,7 +472,7 @@ class ContactsCrudTest extends TestCase
         $company = Contact::factory()->company()->create(['user_id' => $actor->id, 'name' => 'Acme']);
         $child = Contact::factory()->person()->create([
             'user_id' => $actor->id,
-            'company_id' => $company->id,
+            'company_contact_id' => $company->id,
         ]);
 
         $this->actingAsApi($actor)
@@ -480,7 +480,7 @@ class ContactsCrudTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data.contacts');
 
-        $this->assertSame($company->id, $child->fresh()->company_id);
+        $this->assertSame($company->id, $child->fresh()->company_contact_id);
     }
 
     public function test_store_attaches_existing_and_new_contact_tags(): void

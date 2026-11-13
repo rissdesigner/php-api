@@ -92,6 +92,7 @@ class ContactController extends Controller
             'user:id,name,login',
             'business',
             'contactOrigin',
+            'companyContact:id,name',
             'status',
             'phones.country',
             'addresses.country',
@@ -111,13 +112,13 @@ class ContactController extends Controller
             ->visibleTo($request->user())
             ->with([
                 'user:id,name,login',
-                'company:id,name',
+                'companyContact:id,name',
                 'business',
                 'status',
                 'mainPhone.country',
                 'mainAddress.country',
                 'mainAddress.state',
-                'primaryContact' => fn ($query) => $query->select('contacts.id', 'contacts.name', 'contacts.company_id'),
+                'primaryContact' => fn ($query) => $query->select('contacts.id', 'contacts.name', 'contacts.company_contact_id'),
             ])
             ->withCount([
                 'addresses',

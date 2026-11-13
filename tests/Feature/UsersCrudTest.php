@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\Language;
+use App\Models\Address;
 use App\Models\Permission;
 use App\Models\Profile;
 use App\Models\State;
@@ -171,6 +172,32 @@ class UsersCrudTest extends TestCase
             ->assertJsonPath('data.address', []);
 
         $this->assertNull($user->fresh()->address_id);
+    }
+
+    public function test_address_id_must_be_the_users_current_address(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        $state = State::factory()->create();
+        $user = User::factory()->create(['address_id' => Address::factory()->create()->id]);
+        $otherAddress = Address::factory()->create(['city' => 'Elsewhere']);
+        User::factory()->create(['address_id' => $otherAddress->id]);
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/user/{$user->id}", [
+                'address' => ['id' => $otherAddress->id, ...$this->addressPayload($state)],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['address.id']);
+
+        $this->assertSame('Elsewhere', $otherAddress->fresh()->city);
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/user/{$user->id}", [
+                'address' => ['id' => $user->address_id, ...$this->addressPayload($state)],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.address.0.id', $user->address_id)
+            ->assertJsonPath('data.address.0.city', 'Austin');
     }
 
     public function test_empty_access_arrays_detach_pivots(): void

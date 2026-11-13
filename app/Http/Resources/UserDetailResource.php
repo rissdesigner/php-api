@@ -22,6 +22,7 @@ class UserDetailResource extends JsonResource
             'email_verified_at' => $this->email_verified_at,
             'last_login' => $this->last_login,
             'address_id' => $this->address_id,
+            'company_id' => $this->company_id,
             'light_mode' => $this->light_mode,
             'notes' => $this->notes,
             'language' => $this->language?->value,
@@ -33,6 +34,11 @@ class UserDetailResource extends JsonResource
             'address' => $this->address
                 ? AddressResource::collection(collect([$this->address]))
                 : [],
+            'company' => $this->whenLoaded('company', fn () => $this->company ? [
+                'id' => $this->company->id,
+                'slug' => $this->company->slug,
+                'name' => $this->company->name,
+            ] : null),
             'profiles' => ProfileResource::collection($this->whenLoaded('profiles')),
             'permissions' => PermissionResource::collection($this->whenLoaded('permissions')),
         ];

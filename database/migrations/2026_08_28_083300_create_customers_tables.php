@@ -20,7 +20,7 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->timestamp('client_at')->nullable()->index();
             $table->foreignId('user_id')->constrained()->restrictOnDelete();
-            $table->foreignId('company_id')->nullable()->constrained('contacts')->nullOnDelete();
+            $table->foreignId('company_contact_id')->nullable()->constrained('contacts')->nullOnDelete();
             $table->foreignId('country_id')->nullable()->constrained()->restrictOnDelete();
             $table->unsignedBigInteger('contact_business_id')->nullable();
             $table->unsignedBigInteger('contact_status_id')->nullable();

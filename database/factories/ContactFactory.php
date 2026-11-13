@@ -32,7 +32,7 @@ class ContactFactory extends Factory
             'description' => fake()->optional()->paragraph(),
             'client_at' => fake()->optional(0.4)->dateTimeBetween('-2 years'),
             'user_id' => User::factory(),
-            'company_id' => null,
+            'company_contact_id' => null,
             'country_id' => $country->id,
             'contact_business_id' => $this->businessId($country->id, $type),
             'status_id' => Status::query()->where('code', 'CN_NEW')->value('id'),

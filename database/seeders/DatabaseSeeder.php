@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             StatusSeeder::class,
             ContactBusinessSeeder::class,
             UserSeeder::class,
+            CompanySeeder::class,
             ContactSeeder::class,
             ContactLogSeeder::class,
             UserLogSeeder::class,

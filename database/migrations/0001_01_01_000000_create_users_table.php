@@ -22,6 +22,7 @@ return new class extends Migration
             $table->rememberToken();
             $table->timestamp('last_login')->nullable();
             $table->unsignedBigInteger('address_id')->nullable();
+            $table->unsignedBigInteger('company_id')->nullable();
             $table->boolean('light_mode')->default(true);
             $table->text('notes')->nullable();
             $table->enum('language', ['Spanish', 'English'])->default('English');

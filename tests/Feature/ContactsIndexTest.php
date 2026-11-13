@@ -335,12 +335,12 @@ class ContactsIndexTest extends TestCase
         Contact::factory()->person()->create([
             'user_id' => $auth->id,
             'name' => 'Alice',
-            'company_id' => $acme->id,
+            'company_contact_id' => $acme->id,
         ]);
         Contact::factory()->person()->create([
             'user_id' => $auth->id,
             'name' => 'Bob',
-            'company_id' => $zeta->id,
+            'company_contact_id' => $zeta->id,
         ]);
         $token = $auth->createToken('api')->plainTextToken;
 
@@ -356,7 +356,7 @@ class ContactsIndexTest extends TestCase
         $filtered->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Alice')
-            ->assertJsonPath('data.0.company_id', $acme->id)
+            ->assertJsonPath('data.0.company_contact_id', $acme->id)
             ->assertJsonPath('data.0.company_name', 'Acme Inc');
     }
 

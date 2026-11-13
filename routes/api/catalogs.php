@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\ContactBusinessController;
 use App\Http\Controllers\ContactOriginController;
 use App\Http\Controllers\CountryController;
@@ -19,6 +20,7 @@ Route::prefix('catalogs')->group(function () {
     Route::get('/products', [ProductController::class, 'catalog']);
     Route::get('/taxes', [TaxController::class, 'catalog']);
     Route::get('/lost-reasons', [LostReasonController::class, 'catalog']);
+    Route::get('/companies', [CompanyController::class, 'catalog']);
 });
 
 Route::get('/currencies', [CurrencyController::class, 'index']);
@@ -62,3 +64,11 @@ Route::post('/lost-reason', [LostReasonController::class, 'store']);
 Route::get('/lost-reason/{lostReason}', [LostReasonController::class, 'show']);
 Route::put('/lost-reason/{lostReason}', [LostReasonController::class, 'update']);
 Route::delete('/lost-reason/{lostReason}', [LostReasonController::class, 'destroy']);
+
+Route::get('/companies', [CompanyController::class, 'index']);
+Route::post('/company', [CompanyController::class, 'store']);
+Route::get('/company/{company}', [CompanyController::class, 'show']);
+Route::put('/company/{company}', [CompanyController::class, 'update']);
+Route::delete('/company/{company}', [CompanyController::class, 'destroy']);
+Route::post('/company/{company}/image', [CompanyController::class, 'storeImage']);
+Route::delete('/company/{company}/image', [CompanyController::class, 'destroyImage']);

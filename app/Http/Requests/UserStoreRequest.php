@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\Language;
+use App\Models\Company;
 use App\Models\Permission;
 use App\Models\Profile;
 use Illuminate\Foundation\Http\FormRequest;
@@ -33,6 +34,7 @@ class UserStoreRequest extends FormRequest
             'notes' => ['sometimes', 'nullable', 'string'],
             'light_mode' => ['sometimes', 'boolean'],
             'language' => ['sometimes', Rule::enum(Language::class)],
+            'company_id' => ['sometimes', 'nullable', 'integer', Rule::exists(Company::class, 'id')->whereNull('deleted_at')],
             'profile_ids' => ['sometimes', 'array'],
             'profile_ids.*' => ['integer', Rule::exists(Profile::class, 'id')],
             'permission_ids' => ['sometimes', 'array'],

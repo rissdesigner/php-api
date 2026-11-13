@@ -243,6 +243,26 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('DELETE', 'lost-reason/{lostReason}'),
                     ]
                 ),
+                $this->permission(
+                    'MANAGE_COMPANIES',
+                    'Manage companies',
+                    'Administrar empresas',
+                    'Create, view, update and delete companies, including the image.',
+                    'Crear, consultar, editar y eliminar empresas, incluida la imagen.',
+                    8,
+                    [
+                        $this->route('GET', 'companies'),
+                        $this->route('GET', 'company/{company}'),
+                        $this->route('POST', 'company'),
+                        $this->route('PUT', 'company/{company}'),
+                        $this->route('DELETE', 'company/{company}'),
+                        $this->route('POST', 'company/{company}/image'),
+                        $this->route('DELETE', 'company/{company}/image'),
+                        $this->route('GET', 'catalogs/countries'),
+                        $this->route('GET', 'catalogs/states'),
+                        $this->route('GET', 'catalogs/contact-businesses'),
+                    ]
+                ),
 
             ],
         ];
@@ -892,6 +912,7 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'users/logins'),
                         $this->route('GET', 'catalogs/countries'),
                         $this->route('GET', 'catalogs/states'),
+                        $this->route('GET', 'catalogs/companies'),
                     ]
                 ),
                 $this->permission(
@@ -905,6 +926,7 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'user/{user}'),
                         $this->route('GET', 'catalogs/countries'),
                         $this->route('GET', 'catalogs/states'),
+                        $this->route('GET', 'catalogs/companies'),
                     ]
                 ),
                 $this->permission(
@@ -918,6 +940,7 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('POST', 'user'),
                         $this->route('GET', 'catalogs/countries'),
                         $this->route('GET', 'catalogs/states'),
+                        $this->route('GET', 'catalogs/companies'),
                     ]
                 ),
                 $this->permission(
@@ -933,6 +956,7 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('DELETE', 'user/{user}/image'),
                         $this->route('GET', 'catalogs/countries'),
                         $this->route('GET', 'catalogs/states'),
+                        $this->route('GET', 'catalogs/companies'),
                     ]
                 ),
                 $this->permission(

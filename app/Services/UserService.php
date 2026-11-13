@@ -2,22 +2,22 @@
 
 namespace App\Services;
 
-use App\Models\Address;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
 
 class UserService
 {
+    public function __construct(private AddressService $addresses) {}
+
     /**
      * @param  array<string, mixed>  $data
      */
     public function store(array $data, User $actor): User
     {
         return DB::transaction(function () use ($data, $actor): User {
-            $user = User::query()->create($this->attributes($data, $actor, creating: true));
+            $user = User::query()->create($this->attributes($data, $actor));
             $this->syncAccess($user, $data);
 
             return $user;
@@ -31,7 +31,7 @@ class UserService
     {
         return DB::transaction(function () use ($user, $data, $actor): User {
             $emailChanged = array_key_exists('email', $data) && $data['email'] !== $user->email;
-            $attributes = $this->attributes($data, $actor, creating: false);
+            $attributes = $this->attributes($data, $actor, $user);
 
             $user->fill($attributes);
 
@@ -109,10 +109,10 @@ class UserService
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function attributes(array $data, User $actor, bool $creating): array
+    private function attributes(array $data, User $actor, ?User $user = null): array
     {
         $attributes = ['updated_by' => $actor->id];
-        $fields = ['name', 'login', 'role', 'email', 'password', 'job_title', 'notes', 'light_mode', 'language'];
+        $fields = ['name', 'login', 'role', 'email', 'password', 'job_title', 'notes', 'light_mode', 'language', 'company_id'];
 
         foreach ($fields as $field) {
             if (array_key_exists($field, $data)) {
@@ -120,61 +120,11 @@ class UserService
             }
         }
 
-        if ($creating || array_key_exists('address', $data)) {
-            $attributes['address_id'] = array_key_exists('address', $data)
-                ? $this->syncAddress($data['address'], $actor)
-                : null;
+        if ($user === null || array_key_exists('address', $data)) {
+            $attributes['address_id'] = $this->addresses->sync($data['address'] ?? null, $user?->address_id, $actor);
         }
 
         return $attributes;
-    }
-
-    /**
-     * @param  array<string, mixed>|null  $payload
-     */
-    private function syncAddress(?array $payload, User $actor): ?int
-    {
-        if ($payload === null) {
-            return null;
-        }
-
-        $values = $this->addressValues($payload, $actor);
-
-        if (! isset($payload['id'])) {
-            return Address::query()->create($values)->id;
-        }
-
-        $address = Address::query()->find($payload['id']);
-
-        if (! $address) {
-            throw ValidationException::withMessages([
-                'address.id' => __('validation.exists', ['attribute' => 'address.id']),
-            ]);
-        }
-
-        $address->update($values);
-
-        return $address->id;
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     * @return array<string, mixed>
-     */
-    private function addressValues(array $payload, User $actor): array
-    {
-        return [
-            'type' => $payload['type'],
-            'line_1' => $payload['line_1'],
-            'line_2' => $payload['line_2'] ?? null,
-            'neighborhood' => $payload['neighborhood'] ?? null,
-            'city' => $payload['city'],
-            'municipality' => $payload['municipality'] ?? null,
-            'zip_code' => $payload['zip_code'],
-            'country_id' => $payload['country_id'],
-            'state_id' => $payload['state_id'],
-            'updated_by' => $actor->id,
-        ];
     }
 
     /**

@@ -23,7 +23,7 @@ class ContactRelatedResource extends JsonResource
             'description' => $this->description,
             'client_at' => $this->client_at,
             'user_id' => $this->user_id,
-            'company_id' => $this->company_id,
+            'company_contact_id' => $this->company_contact_id,
             'updated_by' => $this->updated_by,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

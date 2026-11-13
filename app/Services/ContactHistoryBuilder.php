@@ -80,13 +80,13 @@ class ContactHistoryBuilder
 
     private function contactSection(Contact $contact): string
     {
-        $contact->loadMissing(['status', 'business', 'contactOrigin', 'tags', 'company']);
+        $contact->loadMissing(['status', 'business', 'contactOrigin', 'tags', 'companyContact']);
 
         return $this->section('Contact', collect([
             "Name: {$contact->name}",
             "Type: {$contact->type}",
             'Job title: '.($contact->job_title ?: '-'),
-            'Company: '.($contact->company?->name ?? '-'),
+            'Company: '.($contact->companyContact?->name ?? '-'),
             'Stage: '.($contact->client_at ? "customer since {$contact->client_at->toDateString()}" : 'prospect'),
             'Status: '.($contact->status?->name ?? '-'),
             'Business: '.($contact->business?->name ?? '-'),

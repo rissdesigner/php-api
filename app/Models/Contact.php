@@ -33,7 +33,7 @@ class Contact extends Model
         'client_at',
         'user_id',
         'created_by',
-        'company_id',
+        'company_contact_id',
         'country_id',
         'contact_business_id',
         'status_id',
@@ -84,7 +84,7 @@ class Contact extends Model
                     (string) $value
                 ),
                 'client_type' => $this->constrainClientType($query, (string) $value),
-                'company_id', 'country_id', 'updated_by' => $query->where('contacts.'.$column, $value),
+                'company_contact_id', 'country_id', 'updated_by' => $query->where('contacts.'.$column, $value),
                 'id' => $this->constrainByRefId($query, (string) $value),
                 'client_at', 'created_at', 'updated_at' => $this->constrainDateRange($query, 'contacts.'.$column, (string) $value),
                 'address_name' => $this->constrainByAddressName($query, (string) $value),
@@ -143,7 +143,7 @@ class Contact extends Model
 
         $sortable = [
             'id', 'slug', 'name', 'type', 'email', 'job_title', 'tax_id', 'description',
-            'client_at', 'user_id', 'company_id', 'country_id', 'contact_business_id',
+            'client_at', 'user_id', 'company_contact_id', 'country_id', 'contact_business_id',
             'status_id', 'currency_id', 'contact_origin_id', 'score', 'language', 'contact_method', 'updated_by', 'created_at', 'updated_at',
         ];
 
@@ -288,7 +288,7 @@ class Contact extends Model
     private function constrainByCompanyName(Builder $query, string $value): void
     {
         $query->whereHas(
-            'company',
+            'companyContact',
             fn (Builder $company) => $company->whereLikeUnaccent('name', '%'.$this->escapeLike($value).'%')
         );
     }
@@ -312,10 +312,10 @@ class Contact extends Model
         $query->orderBy(
             self::query()
                 ->withoutGlobalScope(SoftDeletingScope::class)
-                ->from('contacts as companies')
-                ->select('companies.name')
-                ->whereColumn('companies.id', 'contacts.company_id')
-                ->whereNull('companies.deleted_at'),
+                ->from('contacts as company_contacts')
+                ->select('company_contacts.name')
+                ->whereColumn('company_contacts.id', 'contacts.company_contact_id')
+                ->whereNull('company_contacts.deleted_at'),
             $direction
         );
     }
@@ -427,19 +427,19 @@ class Contact extends Model
         return $this->hasMany(Payment::class);
     }
 
-    public function company(): BelongsTo
+    public function companyContact(): BelongsTo
     {
-        return $this->belongsTo(Contact::class, 'company_id');
+        return $this->belongsTo(Contact::class, 'company_contact_id');
     }
 
     public function contacts(): HasMany
     {
-        return $this->hasMany(Contact::class, 'company_id');
+        return $this->hasMany(Contact::class, 'company_contact_id');
     }
 
     public function primaryContact(): HasOne
     {
-        return $this->hasOne(Contact::class, 'company_id')->oldestOfMany();
+        return $this->hasOne(Contact::class, 'company_contact_id')->oldestOfMany();
     }
 
     public function updatedBy(): BelongsTo

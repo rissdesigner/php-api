@@ -68,7 +68,7 @@ class ContactSeeder extends Seeder
                 return [
                     'user_id' => $user->id,
                     'updated_by' => $user->id,
-                    'company_id' => $companyId,
+                    'company_contact_id' => $companyId,
                     'notes' => fake()->paragraph(),
                     'language' => fake()->randomElement(Language::cases()),
                     'status_id' => $statusIds->random(),

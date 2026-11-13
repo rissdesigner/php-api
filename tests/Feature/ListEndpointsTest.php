@@ -48,7 +48,7 @@ class ListEndpointsTest extends TestCase
                         'user_id',
                         'user_login',
                         'user_name',
-                        'company_id',
+                        'company_contact_id',
                         'company_name',
                         'address_name',
                         'phone',
@@ -176,12 +176,12 @@ class ListEndpointsTest extends TestCase
         ]);
         Contact::factory()->person()->create([
             'user_id' => $user->id,
-            'company_id' => $company->id,
+            'company_contact_id' => $company->id,
             'name' => 'Jane Doe',
         ]);
         Contact::factory()->person()->create([
             'user_id' => $user->id,
-            'company_id' => $company->id,
+            'company_contact_id' => $company->id,
             'name' => 'Later Contact',
         ]);
 

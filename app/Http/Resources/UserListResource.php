@@ -22,6 +22,8 @@ class UserListResource extends JsonResource
             'email_verified_at' => $this->email_verified_at,
             'last_login' => $this->last_login,
             'address_id' => $this->address_id,
+            'company_id' => $this->company_id,
+            'company_name' => $this->company?->name,
             'light_mode' => $this->light_mode,
             'language' => $this->language?->value,
             'image_profile' => $this->image_profile,

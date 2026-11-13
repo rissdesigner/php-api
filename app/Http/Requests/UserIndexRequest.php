@@ -24,6 +24,7 @@ class UserIndexRequest extends PaginatedIndexRequest
             'language',
             'job_title',
             'address_name',
+            'company_id',
             'created_at',
             'updated_at',
         ];
@@ -46,6 +47,7 @@ class UserIndexRequest extends PaginatedIndexRequest
             'filter.language' => ['sometimes', Rule::enum(Language::class)],
             'filter.job_title' => ['sometimes', 'string', 'max:100'],
             'filter.address_name' => ['sometimes', 'string', 'max:255'],
+            'filter.company_id' => $this->integerListFilterRules(),
             'filter.created_at' => ['sometimes', 'date'],
             'filter.updated_at' => ['sometimes', 'date'],
         ];

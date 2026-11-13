@@ -33,6 +33,7 @@ class User extends Authenticatable
         'password',
         'last_login',
         'address_id',
+        'company_id',
         'light_mode',
         'notes',
         'language',
@@ -76,7 +77,7 @@ class User extends Authenticatable
     {
         foreach ($filters as $column => $value) {
             match ($column) {
-                'login', 'role' => $this->constrainExactOrIn($query, 'users.'.$column, (string) $value),
+                'login', 'role', 'company_id' => $this->constrainExactOrIn($query, 'users.'.$column, (string) $value),
                 'name', 'email', 'job_title' => $query->whereLikeUnaccent(
                     'users.'.$column,
                     '%'.$this->escapeLike((string) $value).'%'
@@ -159,7 +160,7 @@ class User extends Authenticatable
 
         $sortable = [
             'id', 'name', 'login', 'role', 'email', 'email_verified_at',
-            'last_login', 'light_mode', 'language', 'job_title', 'created_at', 'updated_at',
+            'last_login', 'light_mode', 'language', 'job_title', 'company_id', 'created_at', 'updated_at',
         ];
 
         if (! in_array($column, $sortable, true)) {
@@ -216,6 +217,11 @@ class User extends Authenticatable
     public function address(): BelongsTo
     {
         return $this->belongsTo(Address::class);
+    }
+
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
     }
 
     public function updatedBy(): BelongsTo
