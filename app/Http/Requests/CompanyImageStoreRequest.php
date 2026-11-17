@@ -17,7 +17,7 @@ class CompanyImageStoreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'image' => ['required', 'file', 'image', 'mimes:jpeg,png,webp', 'max:2048'],
+            'image' => ['required', 'file', 'image', 'mimes:jpeg,png,webp', 'max:3072'],
         ];
     }
 }

@@ -263,6 +263,21 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'catalogs/contact-businesses'),
                     ]
                 ),
+                $this->permission(
+                    'MANAGE_CONTACT_ORIGINS',
+                    'Manage contact origins',
+                    'Administrar orígenes de contacto',
+                    'Create, view, update and delete contact origins.',
+                    'Crear, consultar, editar y eliminar orígenes de contacto.',
+                    9,
+                    [
+                        $this->route('GET', 'contact-origins'),
+                        $this->route('GET', 'contact-origin/{contactOrigin}'),
+                        $this->route('POST', 'contact-origin'),
+                        $this->route('PUT', 'contact-origin/{contactOrigin}'),
+                        $this->route('DELETE', 'contact-origin/{contactOrigin}'),
+                    ]
+                ),
 
             ],
         ];

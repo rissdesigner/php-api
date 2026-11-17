@@ -94,7 +94,7 @@ class CrmCatalogsTest extends TestCase
             ->getJson('/api/catalogs/contact-origins')
             ->assertOk()
             ->assertJsonStructure(['data' => [['id', 'code', 'name', 'name_spanish']]])
-            ->assertJsonPath('data.0.code', 'referral');
+            ->assertJsonPath('data.0.code', 'campaign');
     }
 
     public function test_contact_form_permissions_can_read_contact_origins(): void

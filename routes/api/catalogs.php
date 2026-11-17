@@ -65,6 +65,12 @@ Route::get('/lost-reason/{lostReason}', [LostReasonController::class, 'show']);
 Route::put('/lost-reason/{lostReason}', [LostReasonController::class, 'update']);
 Route::delete('/lost-reason/{lostReason}', [LostReasonController::class, 'destroy']);
 
+Route::get('/contact-origins', [ContactOriginController::class, 'index']);
+Route::post('/contact-origin', [ContactOriginController::class, 'store']);
+Route::get('/contact-origin/{contactOrigin}', [ContactOriginController::class, 'show']);
+Route::put('/contact-origin/{contactOrigin}', [ContactOriginController::class, 'update']);
+Route::delete('/contact-origin/{contactOrigin}', [ContactOriginController::class, 'destroy']);
+
 Route::get('/companies', [CompanyController::class, 'index']);
 Route::post('/company', [CompanyController::class, 'store']);
 Route::get('/company/{company}', [CompanyController::class, 'show']);

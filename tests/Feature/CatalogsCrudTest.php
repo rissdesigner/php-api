@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\Language;
 use App\Models\Contact;
 use App\Models\ContactBusiness;
+use App\Models\ContactOrigin;
 use App\Models\Country;
 use App\Models\LostReason;
 use App\Models\Permission;
@@ -423,6 +424,77 @@ class CatalogsCrudTest extends TestCase
                 ->getJson('/api/catalogs/countries')
                 ->assertOk();
         }
+    }
+
+    public function test_contact_origin_paginated_index_requires_manage_permission(): void
+    {
+        $user = User::factory()->create(['role' => 'user']);
+
+        $this->withToken($user->createToken('api')->plainTextToken)
+            ->getJson('/api/contact-origins')
+            ->assertForbidden();
+    }
+
+    public function test_contact_origin_crud_create_filter_and_soft_delete(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin', 'language' => 'English']);
+
+        $created = $this->actingAsApi($actor)->postJson('/api/contact-origin', [
+            'code' => 'partner',
+            'name' => 'Partner channel',
+            'name_spanish' => 'Canal socio',
+        ])->assertCreated()
+            ->assertJsonPath('data.code', 'partner');
+
+        $id = $created->json('data.id');
+
+        $this->actingAsApi($actor)
+            ->getJson('/api/contact-origins?filter[code]=partner')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->actingAsApi($actor)
+            ->getJson('/api/catalogs/contact-origins?filter[name]=Partner')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->actingAsApi($actor)
+            ->deleteJson("/api/contact-origin/{$id}")
+            ->assertOk()
+            ->assertJsonPath('message', 'Deleted.');
+
+        $this->actingAsApi($actor)
+            ->getJson('/api/catalogs/contact-origins?filter[code]=partner')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->assertSoftDeleted('contact_origins', ['id' => $id]);
+        $this->assertFalse(ContactOrigin::query()->where('code', 'partner')->exists());
+    }
+
+    public function test_contact_origin_rejects_duplicate_code(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAsApi($actor)->postJson('/api/contact-origin', [
+            'code' => 'web',
+            'name' => 'Duplicate',
+            'name_spanish' => 'Duplicado',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['code']);
+    }
+
+    public function test_contact_origin_update_partial(): void
+    {
+        $actor = User::factory()->create(['role' => 'admin']);
+        $origin = ContactOrigin::query()->where('code', 'web')->firstOrFail();
+
+        $this->actingAsApi($actor)
+            ->putJson("/api/contact-origin/{$origin->id}", ['name' => 'Website'])
+            ->assertOk()
+            ->assertJsonPath('data.code', 'web')
+            ->assertJsonPath('data.name', 'Website');
     }
 
     /**
