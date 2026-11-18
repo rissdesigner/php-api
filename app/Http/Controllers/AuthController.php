@@ -23,8 +23,8 @@ class AuthController extends Controller
         $isEmail = $request->identifierIsEmail();
 
         $user = $isEmail
-            ? User::query()->whereRaw('LOWER(email) = ?', [mb_strtolower($identifier)])->first()
-            : User::query()->where('login', mb_strtolower($identifier))->first();
+            ? User::query()->with('company')->whereRaw('LOWER(email) = ?', [mb_strtolower($identifier)])->first()
+            : User::query()->with('company')->where('login', mb_strtolower($identifier))->first();
 
         if ($isEmail && $user && $user->email_verified_at === null) {
             return response()->json(['message' => __('Email is not verified.')], 403);
@@ -50,7 +50,7 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         return response()->json([
-            'user' => UserResource::make($request->user()),
+            'user' => UserResource::make($request->user()->loadMissing('company')),
         ]);
     }
 

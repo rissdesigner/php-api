@@ -25,6 +25,30 @@ class UserResource extends JsonResource
             'language' => $this->language?->value,
             'image_profile' => $this->image_profile,
             'permissions' => $this->effectivePermissionSlugs(),
+            'company' => $this->companyDetail(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function companyDetail(): ?array
+    {
+        $company = $this->company;
+
+        if (! $company) {
+            return null;
+        }
+
+        return [
+            'slug' => $company->slug,
+            'name' => $company->name,
+            'legal_name' => $company->legal_name,
+            'tax_id' => $company->tax_id,
+            'phone' => $company->phone,
+            'email' => $company->email,
+            'contact_name' => $company->contact_name,
+            'image' => $company->image,
         ];
     }
 }

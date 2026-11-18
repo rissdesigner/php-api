@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Enums\Language;
+use App\Models\Company;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -67,12 +68,49 @@ class LoginTest extends TestCase
                 'token',
                 'token_type',
                 'expires_in',
-                'user' => ['id', 'name', 'login', 'role', 'job_title', 'email', 'last_login', 'light_mode', 'notes', 'language', 'image_profile', 'permissions'],
+                'user' => ['id', 'name', 'login', 'role', 'job_title', 'email', 'last_login', 'light_mode', 'notes', 'language', 'image_profile', 'permissions', 'company'],
             ]);
+
+        $this->assertNull($response->json('user.company'));
 
         $this->assertNotEmpty($response->json('token'));
         $this->assertNotNull($response->json('user.last_login'));
         $this->assertNotNull($user->fresh()->last_login);
+    }
+
+    public function test_login_includes_the_related_company(): void
+    {
+        $company = Company::factory()->create([
+            'slug' => 'acme',
+            'name' => 'Acme',
+            'legal_name' => 'Acme S.A. de C.V.',
+            'tax_id' => 'ACM010101AB1',
+            'phone' => '5512345678',
+            'email' => 'hello@acme.test',
+            'contact_name' => 'Ada Lovelace',
+            'image' => 'company-images/acme.png',
+        ]);
+        User::factory()->create([
+            'login' => 'jane',
+            'password' => 'test',
+            'company_id' => $company->id,
+        ]);
+
+        $this->postJson('/api/login', [
+            'login' => 'jane',
+            'password' => 'test',
+        ])
+            ->assertOk()
+            ->assertJsonPath('user.company', [
+                'slug' => 'acme',
+                'name' => 'Acme',
+                'legal_name' => 'Acme S.A. de C.V.',
+                'tax_id' => 'ACM010101AB1',
+                'phone' => '5512345678',
+                'email' => 'hello@acme.test',
+                'contact_name' => 'Ada Lovelace',
+                'image' => 'company-images/acme.png',
+            ]);
     }
 
     public function test_login_with_verified_email_returns_token_and_user(): void
