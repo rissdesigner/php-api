@@ -2,12 +2,15 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\IncludesLockFlags;
 use App\Services\EventTimerService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class EventDetailResource extends JsonResource
 {
+    use IncludesLockFlags;
+
     /**
      * @return array<string, mixed>
      */
@@ -26,6 +29,7 @@ class EventDetailResource extends JsonResource
             'event_type' => new EventTypeResource($this->whenLoaded('eventType')),
             'status_id' => $this->status_id,
             'status' => new StatusResource($this->whenLoaded('status')),
+            ...$this->lockFlags(),
             'direction' => $this->direction,
             'outcome' => $this->outcome,
             'description' => $this->description,

@@ -32,6 +32,7 @@ class OpportunityController extends Controller
                     'status',
                     'currency',
                 ])
+                ->withLockFlags()
                 ->applyFilters($request->filters())
                 ->applySort($request->sortColumn(), $request->sortDirection())
                 ->paginate($request->perPage(), ['*'], 'page', $request->page())

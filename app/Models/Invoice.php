@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
 use App\Concerns\FiltersBySalesGoal;
+use App\Concerns\HasLockFlags;
 use App\Concerns\VisibleThroughSale;
-use App\Enums\DiscountType;
 use App\Enums\StatusLifecycle;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 class Invoice extends Model
 {
-    use AppliesListFilters, FiltersBySalesGoal, SoftDeletes, VisibleThroughSale;
+    use AppliesListFilters, FiltersBySalesGoal, HasLockFlags, SoftDeletes, VisibleThroughSale;
 
     /**
      * Receivable buckets in display order. Each one is [min, max] days past due_date, inclusive;
@@ -45,7 +45,6 @@ class Invoice extends Model
         'exchange_rate',
         'subtotal',
         'discount',
-        'discount_type',
         'tax',
         'total',
         'notes',
@@ -62,7 +61,6 @@ class Invoice extends Model
             'exchange_rate' => 'decimal:6',
             'subtotal' => 'decimal:2',
             'discount' => 'decimal:2',
-            'discount_type' => DiscountType::class,
             'tax' => 'decimal:2',
             'total' => 'decimal:2',
         ];
@@ -113,6 +111,35 @@ class Invoice extends Model
         return $this->hasMany(Payment::class);
     }
 
+    public function hasBlockingPayment(): bool
+    {
+        return $this->preloadedExists('has_blocking_payment', fn () => $this->payments()->blocking()->exists());
+    }
+
+    public function canEdit(): bool
+    {
+        return ! $this->status?->locksEditing() && ! $this->hasBlockingPayment();
+    }
+
+    public function canChangeStatus(): bool
+    {
+        return ! $this->hasBlockingPayment();
+    }
+
+    public function canDelete(): bool
+    {
+        return ! in_array($this->status?->status, [StatusLifecycle::Freeze, StatusLifecycle::Completed], true)
+            && ! $this->hasBlockingPayment();
+    }
+
+    /**
+     * @param  Builder<Invoice>  $query
+     */
+    public function scopeWithLockFlags(Builder $query): void
+    {
+        $query->withExists(['payments as has_blocking_payment' => fn (Builder $payments) => $payments->blocking()]);
+    }
+
     /**
      * Adds `paid_base` (applied payments in base currency) so listing balances does not query per row.
      *
@@ -153,16 +180,13 @@ class Invoice extends Model
     }
 
     /**
-     * Invoices that lock the status of their quote and opportunity: anything not cancelled or closed.
+     * Invoices that lock their quote and opportunity: anything not cancelled or closed.
      *
      * @param  Builder<Invoice>  $query
      */
     public function scopeBlocking(Builder $query): void
     {
-        $query->whereHas(
-            'status',
-            fn (Builder $status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active, StatusLifecycle::Completed)
-        );
+        $query->whereHas('status', fn (Builder $status) => $status->live());
     }
 
     /**

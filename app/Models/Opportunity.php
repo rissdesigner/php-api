@@ -4,17 +4,19 @@ namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
 use App\Concerns\FiltersBySalesGoal;
+use App\Concerns\HasLockFlags;
 use App\Concerns\VisibleThroughSale;
 use App\Enums\StatusLifecycle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Opportunity extends Model
 {
-    use AppliesListFilters, FiltersBySalesGoal, SoftDeletes, VisibleThroughSale;
+    use AppliesListFilters, FiltersBySalesGoal, HasLockFlags, SoftDeletes, VisibleThroughSale;
 
     protected $fillable = [
         'slug',
@@ -85,13 +87,61 @@ class Opportunity extends Model
         return $this->belongsToMany(Tag::class, 'opportunity_tags')->orderBy('tags.name');
     }
 
+    public function quotes(): HasMany
+    {
+        return $this->hasMany(Quote::class, 'sale_id', 'sale_id');
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class, 'sale_id', 'sale_id');
+    }
+
+    /**
+     * Quotes or invoices of its sale that are not cancelled or closed.
+     */
+    public function hasBlockingDocument(): bool
+    {
+        return $this->preloadedExists('has_blocking_quote', fn () => $this->quotes()->blocking()->exists())
+            || $this->preloadedExists('has_blocking_sale_invoice', fn () => $this->invoices()->blocking()->exists());
+    }
+
+    /**
+     * Invoices that come from one of its quotes; they lock the status (won) of the opportunity.
+     */
     public function hasBlockingInvoice(): bool
     {
-        return Invoice::query()
-            ->where('sale_id', $this->sale_id)
-            ->whereNotNull('quote_id')
-            ->blocking()
-            ->exists();
+        return $this->preloadedExists(
+            'has_blocking_invoice',
+            fn () => $this->invoices()->whereNotNull('quote_id')->blocking()->exists()
+        );
+    }
+
+    public function canEdit(): bool
+    {
+        return ! $this->status?->locksEditing() && ! $this->hasBlockingDocument();
+    }
+
+    public function canChangeStatus(): bool
+    {
+        return ! $this->hasBlockingInvoice();
+    }
+
+    public function canDelete(): bool
+    {
+        return $this->status?->status !== StatusLifecycle::Completed && ! $this->hasBlockingDocument();
+    }
+
+    /**
+     * @param  Builder<Opportunity>  $query
+     */
+    public function scopeWithLockFlags(Builder $query): void
+    {
+        $query->withExists([
+            'quotes as has_blocking_quote' => fn (Builder $quotes) => $quotes->blocking(),
+            'invoices as has_blocking_sale_invoice' => fn (Builder $invoices) => $invoices->blocking(),
+            'invoices as has_blocking_invoice' => fn (Builder $invoices) => $invoices->whereNotNull('quote_id')->blocking(),
+        ]);
     }
 
     /**

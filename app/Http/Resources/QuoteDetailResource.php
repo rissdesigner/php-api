@@ -2,11 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\IncludesLockFlags;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class QuoteDetailResource extends JsonResource
 {
+    use IncludesLockFlags;
+
     /**
      * @return array<string, mixed>
      */
@@ -25,7 +28,6 @@ class QuoteDetailResource extends JsonResource
             'exchange_rate' => $this->exchange_rate,
             'subtotal' => $this->subtotal,
             'discount' => $this->discount,
-            'discount_type' => $this->discount_type?->value,
             'tax' => $this->tax,
             'total' => $this->total,
             'notes' => $this->notes,
@@ -42,6 +44,7 @@ class QuoteDetailResource extends JsonResource
             ),
             'contact' => new ContactRelatedResource($this->whenLoaded('contact')),
             'status' => new StatusResource($this->whenLoaded('status')),
+            ...$this->lockFlags(),
             'currency' => new CurrencyResource($this->whenLoaded('currency')),
             'parent_quote' => new QuoteListResource($this->whenLoaded('parentQuote')),
             'items' => QuoteItemResource::collection($this->whenLoaded('items')),

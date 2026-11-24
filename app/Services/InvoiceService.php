@@ -16,6 +16,7 @@ use App\Models\Quote;
 use App\Models\Sale;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\Concerns\GuardsLockedRecords;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,8 @@ use Illuminate\Validation\ValidationException;
 
 class InvoiceService
 {
+    use GuardsLockedRecords;
+
     public function __construct(
         private SaleService $sales,
         private SequenceService $sequences,
@@ -64,11 +67,7 @@ class InvoiceService
             }
 
             $itemsInput = $this->normalizeItems($data['items'] ?? []);
-            $totals = $this->totals->calculate(
-                $itemsInput,
-                $data['discount'] ?? 0,
-                $data['discount_type'] ?? DiscountType::Fixed->value,
-            );
+            $totals = $this->totals->calculate($itemsInput);
 
             $invoice = Invoice::query()->create([
                 'slug' => $this->sequences->generateFolio('invoice'),
@@ -82,8 +81,7 @@ class InvoiceService
                 'currency_id' => $currency->id,
                 'exchange_rate' => $this->exchangeRates->rateFor($currency),
                 'subtotal' => $totals['subtotal'],
-                'discount' => $data['discount'] ?? 0,
-                'discount_type' => $data['discount_type'] ?? DiscountType::Fixed->value,
+                'discount' => $totals['discount'],
                 'tax' => $totals['tax'],
                 'total' => $totals['total'],
                 'notes' => $data['notes'] ?? null,
@@ -92,7 +90,7 @@ class InvoiceService
 
             $this->persistItems($invoice, $data['items'] ?? [], $totals['items']);
 
-            if ($quote !== null && in_array($status->status, [StatusLifecycle::Draft, StatusLifecycle::Active, StatusLifecycle::Completed], true)) {
+            if ($quote !== null && in_array($status->status, [StatusLifecycle::Draft, StatusLifecycle::Active, StatusLifecycle::Freeze, StatusLifecycle::Completed], true)) {
                 $this->acceptQuote($quote, $invoice, $actor);
             }
 
@@ -107,15 +105,13 @@ class InvoiceService
     {
         return DB::transaction(function () use ($invoice, $data, $actor): Invoice {
             $previous = $invoice->status;
+            $this->assertEditable($previous);
+            $this->assertHasNoBlockingDocuments($invoice->hasBlockingPayment());
             $status = $this->resolveStatus($data['status_id']);
             $statusChanged = (int) $invoice->status_id !== $status->id;
             $currency = Currency::query()->findOrFail($data['currency_id']);
             $itemsInput = $this->normalizeItems($data['items']);
-            $totals = $this->totals->calculate(
-                $itemsInput,
-                $data['discount'] ?? 0,
-                $data['discount_type'] ?? DiscountType::Fixed->value,
-            );
+            $totals = $this->totals->calculate($itemsInput);
 
             $invoice->fill([
                 'invoice_date' => $data['invoice_date'],
@@ -124,14 +120,12 @@ class InvoiceService
                 'currency_id' => $currency->id,
                 'exchange_rate' => $this->exchangeRates->rateFor($currency),
                 'subtotal' => $totals['subtotal'],
-                'discount' => $data['discount'] ?? 0,
-                'discount_type' => $data['discount_type'] ?? DiscountType::Fixed->value,
+                'discount' => $totals['discount'],
                 'tax' => $totals['tax'],
                 'total' => $totals['total'],
                 'notes' => $data['notes'] ?? null,
                 'paid_at' => $this->resolvePaidAt($invoice, $status),
             ]);
-            $this->assertPaidStatusCanChange($invoice, $previous, $statusChanged);
             $invoice->save();
 
             $invoice->items()->each(function (InvoiceItem $item): void {
@@ -162,7 +156,7 @@ class InvoiceService
                 return $invoice;
             }
 
-            $this->assertPaidStatusCanChange($invoice, $previous, true);
+            $this->assertHasNoBlockingDocuments($invoice->hasBlockingPayment());
 
             $invoice->update([
                 'status_id' => $status->id,
@@ -176,7 +170,15 @@ class InvoiceService
 
     public function destroy(Invoice $invoice, User $actor, string $reason): void
     {
-        if ($invoice->status()->lifecycle(StatusLifecycle::Completed)->exists()) {
+        if ($invoice->status?->status === StatusLifecycle::Freeze) {
+            throw ValidationException::withMessages([
+                'status_id' => __('The record cannot be deleted because it is frozen.'),
+            ]);
+        }
+
+        $this->assertHasNoBlockingDocuments($invoice->hasBlockingPayment());
+
+        if ($invoice->status?->status === StatusLifecycle::Completed) {
             throw ValidationException::withMessages([
                 'status_id' => __('The record cannot be deleted because it has a completed document.'),
             ]);
@@ -204,24 +206,6 @@ class InvoiceService
             'path' => $path,
             'original_name' => $file->getClientOriginalName(),
             'created_by' => $actor->id,
-        ]);
-    }
-
-    /**
-     * Runs after the new totals are filled so the balance reflects the invoice being saved.
-     */
-    private function assertPaidStatusCanChange(Invoice $invoice, ?Status $previous, bool $statusChanged): void
-    {
-        if (! $statusChanged || $previous?->status !== StatusLifecycle::Completed) {
-            return;
-        }
-
-        if (bccomp($invoice->balance(), '0.01', 2) > 0) {
-            return;
-        }
-
-        throw ValidationException::withMessages([
-            'status_id' => __('The status of a fully paid invoice cannot be changed.'),
         ]);
     }
 

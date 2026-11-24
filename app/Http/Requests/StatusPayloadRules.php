@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\StatusLifecycle;
 use App\Enums\StatusType;
 use App\Models\Status;
+use Closure;
 use Illuminate\Validation\Rule;
 
 trait StatusPayloadRules
@@ -34,9 +35,22 @@ trait StatusPayloadRules
                     ))
                     ->ignore($status),
             ],
-            'type' => [$presence, Rule::enum(StatusType::class)],
-            'status' => [$presence, Rule::enum(StatusLifecycle::class)],
+            'type' => [$presence, Rule::enum(StatusType::class), $this->freezeOnlyForDocuments($status)],
+            'status' => [$presence, Rule::enum(StatusLifecycle::class), $this->freezeOnlyForDocuments($status)],
         ];
+    }
+
+    private function freezeOnlyForDocuments(?Status $status): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($status): void {
+            $type = $this->input('type', $status?->type?->value);
+            $lifecycle = $this->input('status', $status?->status?->value);
+
+            if ($lifecycle === StatusLifecycle::Freeze->value
+                && ! in_array($type, [StatusType::Quote->value, StatusType::Invoice->value], true)) {
+                $fail(__('The freeze status only applies to quotes and invoices.'));
+            }
+        };
     }
 
     protected function routeStatus(): ?Status

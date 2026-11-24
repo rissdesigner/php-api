@@ -85,6 +85,20 @@ class PermissionCatalogTest extends TestCase
                 ->whereHas('permission', fn ($query) => $query->where('slug', 'GET_QUOTES'))
                 ->exists()
         );
+        $this->assertTrue(
+            PermissionRoute::query()
+                ->where('method', 'GET')
+                ->where('uri', 'quote/{quote}/pdf')
+                ->whereHas('permission', fn ($query) => $query->where('slug', 'GET_QUOTES'))
+                ->exists()
+        );
+        $this->assertTrue(
+            PermissionRoute::query()
+                ->where('method', 'GET')
+                ->where('uri', 'invoice/{invoice}/pdf')
+                ->whereHas('permission', fn ($query) => $query->where('slug', 'GET_INVOICES'))
+                ->exists()
+        );
     }
 
     public function test_admin_profile_has_every_catalog_permission(): void

@@ -128,7 +128,8 @@ class ContactController extends Controller
                     'status',
                     fn ($status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active)
                 ),
-            ]);
+            ])
+            ->withLockFlags();
 
         if ($clientsOnly) {
             $query->whereNotNull('client_at');

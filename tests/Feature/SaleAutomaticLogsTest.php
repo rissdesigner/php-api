@@ -44,7 +44,7 @@ class SaleAutomaticLogsTest extends TestCase
         $quote = $this->storeQuote('QT_DRAFT');
 
         $this->updateQuote($quote->json('data.id'), 'QT_SENT')->assertOk();
-        $this->updateQuote($quote->json('data.id'), 'QT_SENT')->assertOk();
+        $this->updateQuoteStatus($quote->json('data.id'), 'QT_SENT')->assertOk();
 
         $this->assertSame(
             ['Draft => Sent'],
@@ -131,15 +131,15 @@ class SaleAutomaticLogsTest extends TestCase
         $quote = $this->storeQuote('QT_SENT', ['sale_id' => $saleId]);
         $invoice = $this->storeInvoice('INV_ISSUED', ['sale_id' => $saleId, 'quote_id' => $quote->json('data.id')]);
 
-        $this->updateQuote($quote->json('data.id'), 'QT_REJECTED')->assertUnprocessable()->assertJsonValidationErrors('status_id');
+        $this->updateQuoteStatus($quote->json('data.id'), 'QT_REJECTED')->assertUnprocessable()->assertJsonValidationErrors('status_id');
         $this->updateOpportunityStatus($opportunity->json('data.id'), 'OPP_NEGOTIATION')
             ->assertUnprocessable()
             ->assertJsonValidationErrors('status_id');
-        $this->updateQuote($quote->json('data.id'), 'QT_ACCEPTED')->assertOk();
+        $this->updateQuoteStatus($quote->json('data.id'), 'QT_ACCEPTED')->assertOk();
 
         $this->updateInvoice($invoice->json('data.id'), 'INV_CANCELLED')->assertOk();
 
-        $this->updateQuote($quote->json('data.id'), 'QT_REJECTED')->assertOk();
+        $this->updateQuoteStatus($quote->json('data.id'), 'QT_REJECTED')->assertOk();
         $this->updateOpportunityStatus($opportunity->json('data.id'), 'OPP_NEGOTIATION')->assertOk();
     }
 
@@ -322,6 +322,13 @@ class SaleAutomaticLogsTest extends TestCase
             'status_id' => $this->statusId($statusCode),
             'currency_id' => $this->currency->id,
             'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
+        ]);
+    }
+
+    private function updateQuoteStatus(int $id, string $statusCode): TestResponse
+    {
+        return $this->api()->postJson("/api/quote/{$id}/status", [
+            'status_id' => $this->statusId($statusCode),
         ]);
     }
 

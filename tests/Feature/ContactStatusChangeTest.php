@@ -33,7 +33,7 @@ class ContactStatusChangeTest extends TestCase
             ->assertJsonPath('data.status_id', $client->id)
             ->assertJsonPath('data.status.code', 'CN_CLIENT')
             ->assertJsonPath('data.status.color', '#10B981')
-            ->assertJsonPath('data.status.status', 'completed');
+            ->assertJsonPath('data.status.status', 'active');
 
         $this->assertDatabaseHas('contacts', [
             'id' => $contact->id,

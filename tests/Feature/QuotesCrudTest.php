@@ -66,7 +66,7 @@ class QuotesCrudTest extends TestCase
         $this->actingAsApi($actor)
             ->putJson("/api/quote/{$quoteId}", [
                 'expiration_date' => now()->addDays(30)->toDateString(),
-                'status_id' => Status::query()->where('code', 'QT_SENT')->value('id'),
+                'status_id' => $statusId,
                 'currency_id' => $mxn->id,
                 'items' => [['product_id' => $product->id, 'quantity' => 1]],
             ])
@@ -376,8 +376,8 @@ class QuotesCrudTest extends TestCase
             'expiration_date' => now()->addDays(15)->toDateString(),
             'status_id' => $statusId,
             'currency_id' => $mxn->id,
-            'discount' => 1,
-            'discount_type' => 'fixed',
+            'discount' => 50,
+            'discount_type' => 'percentage',
             'items' => [[
                 'product_id' => $product->id,
                 'quantity' => 2,
@@ -389,14 +389,18 @@ class QuotesCrudTest extends TestCase
         $this->actingAsApi($actor)
             ->postJson('/api/quote', $payload)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['discount', 'items.0.discount']);
+            ->assertJsonValidationErrors(['discount', 'discount_type', 'items.0.discount']);
 
         unset($payload['discount'], $payload['discount_type']);
         $payload['items'][0]['discount'] = 0;
 
         $created = $this->actingAsApi($actor)
             ->postJson('/api/quote', $payload)
-            ->assertCreated();
+            ->assertCreated()
+            ->assertJsonPath('data.discount', '0.00')
+            ->assertJsonPath('data.subtotal', '20.00')
+            ->assertJsonPath('data.tax', '3.20')
+            ->assertJsonPath('data.total', '23.20');
 
         $payload['items'][0]['discount'] = 1;
         unset($payload['contact_id']);
@@ -411,7 +415,10 @@ class QuotesCrudTest extends TestCase
         $this->actingAsApi($actor)
             ->putJson('/api/quote/'.$created->json('data.id'), $payload)
             ->assertOk()
-            ->assertJsonPath('data.discount', '0.00')
+            ->assertJsonPath('data.discount', '1.00')
+            ->assertJsonPath('data.subtotal', '20.00')
+            ->assertJsonPath('data.tax', '3.04')
+            ->assertJsonPath('data.total', '22.04')
             ->assertJsonPath('data.items.0.discount', '1.00');
     }
 
@@ -472,8 +479,6 @@ class QuotesCrudTest extends TestCase
             'expiration_date' => now()->addDays(20)->toDateString(),
             'status_id' => $statusId,
             'currency_id' => $mxn->id,
-            'discount' => 1,
-            'discount_type' => 'fixed',
             'notes' => 'Copy me',
             'items' => [[
                 'product_id' => $product->id,
@@ -485,7 +490,10 @@ class QuotesCrudTest extends TestCase
                 'discount_type' => 'fixed',
                 'tax_ids' => [$iva0->id],
             ]],
-        ])->assertCreated();
+        ])->assertCreated()
+            ->assertJsonPath('data.discount', '1.00')
+            ->assertJsonPath('data.subtotal', '30.00')
+            ->assertJsonPath('data.total', '29.00');
 
         $sourceId = $source->json('data.id');
         $blocked = User::factory()->create(['role' => 'user']);
@@ -501,7 +509,7 @@ class QuotesCrudTest extends TestCase
         $copy->assertJsonPath('data.parent_quote_id', $sourceId)
             ->assertJsonPath('data.sale_id', $source->json('data.sale_id'))
             ->assertJsonPath('data.contact_id', $contact->id)
-            ->assertJsonPath('data.status_id', $statusId)
+            ->assertJsonPath('data.status.code', 'QT_DRAFT')
             ->assertJsonPath('data.currency_id', $mxn->id)
             ->assertJsonPath('data.notes', 'Copy me')
             ->assertJsonPath('data.discount', $source->json('data.discount'))

@@ -61,6 +61,21 @@ class Payment extends Model
         return $this->belongsTo(Status::class);
     }
 
+    public function canEdit(): bool
+    {
+        return ! $this->status?->locksEditing();
+    }
+
+    public function canChangeStatus(): bool
+    {
+        return true;
+    }
+
+    public function canDelete(): bool
+    {
+        return true;
+    }
+
     public function currency(): BelongsTo
     {
         return $this->belongsTo(Currency::class);
@@ -74,6 +89,16 @@ class Payment extends Model
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * Payments that lock their invoice: anything not cancelled or closed.
+     *
+     * @param  Builder<Payment>  $query
+     */
+    public function scopeBlocking(Builder $query): void
+    {
+        $query->whereHas('status', fn (Builder $status) => $status->live());
     }
 
     /**

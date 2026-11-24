@@ -2,11 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\IncludesLockFlags;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class InvoiceDetailResource extends JsonResource
 {
+    use IncludesLockFlags;
+
     /**
      * @return array<string, mixed>
      */
@@ -26,7 +29,6 @@ class InvoiceDetailResource extends JsonResource
             'exchange_rate' => $this->exchange_rate,
             'subtotal' => $this->subtotal,
             'discount' => $this->discount,
-            'discount_type' => $this->discount_type?->value,
             'tax' => $this->tax,
             'total' => $this->total,
             'paid_amount' => $this->paidAmount(),
@@ -48,6 +50,7 @@ class InvoiceDetailResource extends JsonResource
             ]),
             'contact' => new ContactRelatedResource($this->whenLoaded('contact')),
             'status' => new StatusResource($this->whenLoaded('status')),
+            ...$this->lockFlags(),
             'currency' => new CurrencyResource($this->whenLoaded('currency')),
             'quote' => new QuoteListResource($this->whenLoaded('quote')),
             'items' => InvoiceItemResource::collection($this->whenLoaded('items')),

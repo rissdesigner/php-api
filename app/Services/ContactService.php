@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\Language;
-use App\Enums\StatusLifecycle;
 use App\Enums\TagType;
 use App\Models\Address;
 use App\Models\Contact;
@@ -12,7 +11,7 @@ use App\Models\ContactBusiness;
 use App\Models\ContactPhone;
 use App\Models\Status;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
+use App\Services\Concerns\GuardsLockedRecords;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -20,6 +19,8 @@ use Illuminate\Validation\ValidationException;
 
 class ContactService
 {
+    use GuardsLockedRecords;
+
     public function __construct(
         private OpportunityService $opportunities,
         private ContactLogService $logs,
@@ -48,6 +49,8 @@ class ContactService
     public function update(Contact $contact, array $data, User $actor): Contact
     {
         return DB::transaction(function () use ($contact, $data, $actor): Contact {
+            $this->assertEditable($contact->status);
+
             if (array_key_exists('status_id', $data)) {
                 $this->assertStatusCanChange($contact, (int) $data['status_id']);
             }
@@ -100,7 +103,7 @@ class ContactService
 
     public function destroy(Contact $contact, User $actor, string $reason): void
     {
-        if ($this->hasActiveDocuments($contact)) {
+        if ($contact->hasActiveDocuments()) {
             throw ValidationException::withMessages([
                 'contact' => __('The contact cannot be deleted because it has active documents.'),
             ]);
@@ -165,24 +168,13 @@ class ContactService
 
     private function assertStatusCanChange(Contact $contact, int $statusId): void
     {
-        if ((int) $contact->status_id === $statusId
-            || $contact->client_at === null
-            || $contact->status?->status !== StatusLifecycle::Completed) {
+        if ((int) $contact->status_id === $statusId || ! $contact->isRegisteredClient()) {
             return;
         }
 
         throw ValidationException::withMessages([
             'status_id' => __('The status of a registered client cannot be changed.'),
         ]);
-    }
-
-    private function hasActiveDocuments(Contact $contact): bool
-    {
-        $active = fn (Builder $status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active);
-
-        return $contact->opportunities()->whereHas('status', $active)->exists()
-            || $contact->quotes()->whereHas('status', $active)->exists()
-            || $contact->invoices()->whereHas('status', $active)->exists();
     }
 
     private function deleteStoredImage(Contact $contact): void

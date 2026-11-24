@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\Opportunity;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\Concerns\GuardsLockedRecords;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 class EventService
 {
+    use GuardsLockedRecords;
+
     public function __construct(
         private EventTimerService $timers,
         private SequenceService $sequences,
@@ -46,6 +49,7 @@ class EventService
      */
     public function update(Event $event, array $data, User $actor): Event
     {
+        $this->assertEditable($event->status);
         $attributes = $this->attributes($data, $actor, $event);
         $this->ensureUserIsAvailable($attributes, $event);
 

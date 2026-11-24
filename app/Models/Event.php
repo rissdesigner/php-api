@@ -67,6 +67,21 @@ class Event extends Model
         return $this->belongsTo(Status::class);
     }
 
+    public function canEdit(): bool
+    {
+        return ! $this->status?->locksEditing();
+    }
+
+    public function canChangeStatus(): bool
+    {
+        return true;
+    }
+
+    public function canDelete(): bool
+    {
+        return true;
+    }
+
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);

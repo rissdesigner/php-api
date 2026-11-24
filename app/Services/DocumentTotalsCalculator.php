@@ -9,35 +9,36 @@ class DocumentTotalsCalculator
 {
     /**
      * @param  list<array{quantity: float|string, unit_price: float|string, discount: float|string, discount_type: string, taxes?: list<array{rate: float|string, type?: TaxType|string}>}>  $items
-     * @return array{subtotal: string, tax: string, total: string, items: list<array<string, mixed>>}
+     * @return array{subtotal: string, discount: string, tax: string, total: string, items: list<array<string, mixed>>}
      */
-    public function calculate(array $items, float|string $headerDiscount = 0, DiscountType|string $headerDiscountType = DiscountType::Fixed): array
+    public function calculate(array $items): array
     {
         $lineResults = [];
         $subtotal = '0';
+        $discount = '0';
         $tax = '0';
 
         foreach ($items as $index => $item) {
             $line = $this->calculateLine($item);
             $lineResults[$index] = $line;
-            $subtotal = bcadd($subtotal, $line['subtotal'], 2);
+            // Header subtotal is before discounts. Each line subtotal is the taxable base.
+            $subtotal = bcadd($subtotal, bcadd($line['subtotal'], $line['discount'], 2), 2);
+            $discount = bcadd($discount, $line['discount'], 2);
             $tax = bcadd($tax, $line['tax'], 2);
         }
 
-        $headerDiscountAmount = $this->discountAmount($subtotal, $headerDiscount, $headerDiscountType);
-        $total = bcsub(bcadd($subtotal, $tax, 2), $headerDiscountAmount, 2);
-
         return [
             'subtotal' => $subtotal,
+            'discount' => $discount,
             'tax' => $tax,
-            'total' => max($total, '0'),
+            'total' => bcadd(bcsub($subtotal, $discount, 2), $tax, 2),
             'items' => $lineResults,
         ];
     }
 
     /**
      * @param  array{quantity: float|string, unit_price: float|string, discount: float|string, discount_type: string, taxes?: list<array{rate: float|string, type?: TaxType|string}>}  $item
-     * @return array{subtotal: string, tax: string, total: string, taxes: list<array{base_amount: string, rate: string, tax_amount: string}>}
+     * @return array{subtotal: string, discount: string, tax: string, total: string, taxes: list<array{base_amount: string, rate: string, tax_amount: string}>}
      */
     public function calculateLine(array $item): array
     {
@@ -61,6 +62,7 @@ class DocumentTotalsCalculator
 
         return [
             'subtotal' => $subtotal,
+            'discount' => bcadd($discountAmount, '0', 2),
             'tax' => $lineTax,
             'total' => bcadd($subtotal, $lineTax, 2),
             'taxes' => $taxRows,

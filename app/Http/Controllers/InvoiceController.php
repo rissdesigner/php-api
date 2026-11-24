@@ -12,14 +12,19 @@ use App\Http\Resources\InvoiceDetailResource;
 use App\Http\Resources\InvoiceListResource;
 use App\Models\Invoice;
 use App\Models\InvoiceAttachment;
+use App\Services\DocumentPdfService;
 use App\Services\InvoiceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Symfony\Component\HttpFoundation\Response;
 
 class InvoiceController extends Controller
 {
-    public function __construct(private InvoiceService $invoices) {}
+    public function __construct(
+        private InvoiceService $invoices,
+        private DocumentPdfService $documents,
+    ) {}
 
     public function index(InvoiceIndexRequest $request): AnonymousResourceCollection
     {
@@ -36,6 +41,7 @@ class InvoiceController extends Controller
                     'currency',
                 ])
                 ->withPaidAmount()
+                ->withLockFlags()
                 ->applyFilters($request->filters())
                 ->applySort($request->sortColumn(), $request->sortDirection())
                 ->paginate($request->perPage(), ['*'], 'page', $request->page())
@@ -47,6 +53,15 @@ class InvoiceController extends Controller
         abort_unless($invoice->isVisibleTo($request->user()), 404);
 
         return new InvoiceDetailResource($this->loadDetail($invoice));
+    }
+
+    public function pdf(Request $request, Invoice $invoice): Response
+    {
+        abort_unless($invoice->isVisibleTo($request->user()), 404);
+
+        $data = $this->documents->invoiceData($invoice);
+
+        return $this->documents->render($data, "documents/invoices/{$invoice->slug}.pdf");
     }
 
     public function store(InvoiceStoreRequest $request): JsonResponse

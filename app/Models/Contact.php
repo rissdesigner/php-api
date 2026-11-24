@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use App\Concerns\FiltersBySalesGoal;
+use App\Concerns\HasLockFlags;
 use App\Concerns\VisibleToOwner;
 use App\Enums\ContactMethod;
 use App\Enums\Language;
+use App\Enums\StatusLifecycle;
+use Closure;
 use Database\Factories\ContactFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,7 +23,7 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 class Contact extends Model
 {
     /** @use HasFactory<ContactFactory> */
-    use FiltersBySalesGoal, HasFactory, SoftDeletes, VisibleToOwner;
+    use FiltersBySalesGoal, HasFactory, HasLockFlags, SoftDeletes, VisibleToOwner;
 
     protected $fillable = [
         'slug',
@@ -427,6 +430,56 @@ class Contact extends Model
         return $this->hasMany(Payment::class);
     }
 
+    /**
+     * A contact that became a client through an invoice keeps the client status.
+     */
+    public function isRegisteredClient(): bool
+    {
+        return $this->client_at !== null && $this->status?->code === 'CN_CLIENT';
+    }
+
+    /**
+     * Opportunities, quotes or invoices still in progress (draft, active or frozen).
+     */
+    public function hasActiveDocuments(): bool
+    {
+        return $this->preloadedExists('has_active_opportunity', fn () => $this->opportunities()->whereHas('status', self::inProgress())->exists())
+            || $this->preloadedExists('has_active_quote', fn () => $this->quotes()->whereHas('status', self::inProgress())->exists())
+            || $this->preloadedExists('has_active_invoice', fn () => $this->invoices()->whereHas('status', self::inProgress())->exists());
+    }
+
+    public function canEdit(): bool
+    {
+        return ! $this->status?->locksEditing();
+    }
+
+    public function canChangeStatus(): bool
+    {
+        return ! $this->isRegisteredClient();
+    }
+
+    public function canDelete(): bool
+    {
+        return ! $this->hasActiveDocuments();
+    }
+
+    /**
+     * @param  Builder<Contact>  $query
+     */
+    public function scopeWithLockFlags(Builder $query): void
+    {
+        $query->withExists([
+            'opportunities as has_active_opportunity' => fn (Builder $opportunities) => $opportunities->whereHas('status', self::inProgress()),
+            'quotes as has_active_quote' => fn (Builder $quotes) => $quotes->whereHas('status', self::inProgress()),
+            'invoices as has_active_invoice' => fn (Builder $invoices) => $invoices->whereHas('status', self::inProgress()),
+        ]);
+    }
+
+    private static function inProgress(): Closure
+    {
+        return fn (Builder $status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active, StatusLifecycle::Freeze);
+    }
+
     public function companyContact(): BelongsTo
     {
         return $this->belongsTo(Contact::class, 'company_contact_id');
@@ -454,7 +507,7 @@ class Contact extends Model
 
     public function phones(): HasMany
     {
-        return $this->hasMany(ContactPhone::class);
+        return $this->hasMany(ContactPhone::class)->orderBy('id');
     }
 
     public function mainPhone(): HasOne
@@ -467,7 +520,8 @@ class Contact extends Model
         return $this->belongsToMany(Address::class, 'contact_address')
             ->using(ContactAddress::class)
             ->withPivot(['main'])
-            ->wherePivotNull('deleted_at');
+            ->wherePivotNull('deleted_at')
+            ->orderBy('contact_address.id');
     }
 
     public function mainAddress(): BelongsToMany

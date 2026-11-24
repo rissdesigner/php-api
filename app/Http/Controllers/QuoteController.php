@@ -10,14 +10,19 @@ use App\Http\Requests\QuoteUpdateRequest;
 use App\Http\Resources\QuoteDetailResource;
 use App\Http\Resources\QuoteListResource;
 use App\Models\Quote;
+use App\Services\DocumentPdfService;
 use App\Services\QuoteService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Symfony\Component\HttpFoundation\Response;
 
 class QuoteController extends Controller
 {
-    public function __construct(private QuoteService $quotes) {}
+    public function __construct(
+        private QuoteService $quotes,
+        private DocumentPdfService $documents,
+    ) {}
 
     public function index(QuoteIndexRequest $request): AnonymousResourceCollection
     {
@@ -33,6 +38,7 @@ class QuoteController extends Controller
                     'parentQuote:id,slug',
                     'createdBy:id,name,login',
                 ])
+                ->withLockFlags()
                 ->applyFilters($request->filters())
                 ->applySort($request->sortColumn(), $request->sortDirection())
                 ->paginate($request->perPage(), ['*'], 'page', $request->page())
@@ -44,6 +50,15 @@ class QuoteController extends Controller
         abort_unless($quote->isVisibleTo($request->user()), 404);
 
         return new QuoteDetailResource($this->loadDetail($quote));
+    }
+
+    public function pdf(Request $request, Quote $quote): Response
+    {
+        abort_unless($quote->isVisibleTo($request->user()), 404);
+
+        $data = $this->documents->quoteData($quote);
+
+        return $this->documents->render($data, "documents/quotes/{$quote->slug}.pdf");
     }
 
     public function store(QuoteStoreRequest $request): JsonResponse

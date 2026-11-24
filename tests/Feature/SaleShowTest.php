@@ -92,7 +92,7 @@ class SaleShowTest extends TestCase
         $this->grantPermission($viewer, 'GET_QUOTES');
         Sale::query()->whereKey($saleId)->update(['user_id' => $viewer->id]);
 
-        $this->actingAsApi($viewer)
+        $response = $this->actingAsApi($viewer)
             ->getJson('/api/sale/'.$saleId)
             ->assertOk()
             ->assertJsonPath('data.id', $saleId)
@@ -126,8 +126,9 @@ class SaleShowTest extends TestCase
             ->assertJsonPath('data.payments.0.invoice.slug', $invoice->json('data.slug'))
             ->assertJsonPath('data.payments.0.sale_slug', $opportunity->json('data.sale.slug'))
             ->assertJsonPath('data.payments.0.amount', '100.00')
-            ->assertJsonPath('data.payments.0.status.code', 'PAY_APPLIED')
-            ->assertJsonMissing(['id' => $other->json('data.id')]);
+            ->assertJsonPath('data.payments.0.status.code', 'PAY_APPLIED');
+
+        $this->assertNotContains($other->json('data.id'), $response->json('data.quotes.*.id'));
     }
 
     private function createOpportunity(User $actor, Contact $contact, Currency $currency): TestResponse

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Language;
 use App\Models\Contact;
 use App\Models\Status;
 use App\Models\User;
@@ -77,6 +78,50 @@ class StatusesCrudTest extends TestCase
             ->assertJsonPath('message', __('Deleted.'));
 
         $this->assertSoftDeleted('statuses', ['id' => $statusId]);
+    }
+
+    public function test_freeze_lifecycle_is_only_allowed_for_quotes_and_invoices(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'language' => Language::English]);
+        $token = $admin->createToken('api')->plainTextToken;
+        $payload = [
+            'code' => 'custom_frozen',
+            'name' => 'Frozen',
+            'name_spanish' => 'Congelado',
+            'order' => 99,
+            'priority' => 99,
+            'color' => '#111111',
+            'status' => 'freeze',
+        ];
+
+        $this->withToken($token)
+            ->postJson('/api/status', [...$payload, 'type' => 'contact'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.status.0', 'The freeze status only applies to quotes and invoices.');
+
+        $quoteStatusId = $this->withToken($token)
+            ->postJson('/api/status', [...$payload, 'type' => 'quote'])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'freeze')
+            ->json('data.id');
+
+        $contactStatus = Status::query()->where('code', 'CN_NEW')->firstOrFail();
+
+        $this->withToken($token)
+            ->putJson("/api/status/{$contactStatus->id}", ['status' => 'freeze'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('status');
+
+        $this->withToken($token)
+            ->putJson("/api/status/{$quoteStatusId}", ['status' => 'freeze', 'name' => 'Locked'])
+            ->assertOk();
+
+        $this->withToken($token)
+            ->putJson("/api/status/{$quoteStatusId}", ['type' => 'event'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.type.0', 'The freeze status only applies to quotes and invoices.');
+
+        $this->assertDatabaseHas('statuses', ['id' => $quoteStatusId, 'type' => 'quote', 'status' => 'freeze']);
     }
 
     public function test_it_cannot_delete_a_status_in_use(): void

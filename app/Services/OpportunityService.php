@@ -6,21 +6,21 @@ use App\Enums\StatusLifecycle;
 use App\Enums\StatusType;
 use App\Enums\TagType;
 use App\Models\Contact;
-use App\Models\Invoice;
 use App\Models\Opportunity;
 use App\Models\Product;
-use App\Models\Quote;
 use App\Models\Sale;
 use App\Models\Status;
 use App\Models\Tag;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
+use App\Services\Concerns\GuardsLockedRecords;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class OpportunityService
 {
+    use GuardsLockedRecords;
+
     public function __construct(
         private SaleService $sales,
         private SequenceService $sequences,
@@ -80,6 +80,9 @@ class OpportunityService
     public function update(Opportunity $opportunity, array $data, User $actor): Opportunity
     {
         return DB::transaction(function () use ($opportunity, $data, $actor): Opportunity {
+            $this->assertEditable($opportunity->status);
+            $this->assertHasNoBlockingDocuments($opportunity->hasBlockingDocument());
+
             $opportunity->fill([
                 'name' => $data['name'],
                 'description' => $data['description'] ?? null,
@@ -103,7 +106,9 @@ class OpportunityService
 
     public function destroy(Opportunity $opportunity, User $actor, string $reason): void
     {
-        if ($this->hasCompletedDocument($opportunity)) {
+        $this->assertHasNoBlockingDocuments($opportunity->hasBlockingDocument());
+
+        if ($opportunity->status?->status === StatusLifecycle::Completed) {
             throw ValidationException::withMessages([
                 'status_id' => __('The record cannot be deleted because it has a completed document.'),
             ]);
@@ -149,10 +154,8 @@ class OpportunityService
             $this->validateLostReason($status, $data['lost_reason_id'] ?? null);
             $statusChanged = (int) $opportunity->status_id !== $status->id;
 
-            if ($statusChanged && $previous?->status === StatusLifecycle::Completed && $opportunity->hasBlockingInvoice()) {
-                throw ValidationException::withMessages([
-                    'status_id' => __('The status cannot be changed while there is an active invoice.'),
-                ]);
+            if ($statusChanged) {
+                $this->assertHasNoBlockingDocuments($opportunity->hasBlockingInvoice());
             }
 
             $opportunity->fill([
@@ -191,15 +194,6 @@ class OpportunityService
             'previous' => $previous?->name ?? '-',
             'next' => $opportunity->user()->value('name'),
         ]), $actor);
-    }
-
-    private function hasCompletedDocument(Opportunity $opportunity): bool
-    {
-        $completed = fn (Builder $status) => $status->lifecycle(StatusLifecycle::Completed);
-
-        return $opportunity->status()->lifecycle(StatusLifecycle::Completed)->exists()
-            || Quote::query()->where('sale_id', $opportunity->sale_id)->whereHas('status', $completed)->exists()
-            || Invoice::query()->where('sale_id', $opportunity->sale_id)->whereHas('status', $completed)->exists();
     }
 
     private function resolveStatus(int $statusId): Status

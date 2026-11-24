@@ -152,9 +152,11 @@ class EventsCrudTest extends TestCase
         $this->api()->putJson("/api/event/{$id}", $this->payload([
             'status_id' => $this->statusId('EV_COMPLETED'),
             'notes' => 'Edited later',
-        ]))->assertOk();
+        ]))->assertUnprocessable()->assertJsonValidationErrors('status_id');
 
-        $this->assertEquals($completedAt, Event::query()->findOrFail($id)->completed_at);
+        $event = Event::query()->findOrFail($id);
+        $this->assertEquals($completedAt, $event->completed_at);
+        $this->assertSame('Asked for a quote.', $event->notes);
     }
 
     public function test_update_status_records_completion(): void
@@ -258,12 +260,11 @@ class EventsCrudTest extends TestCase
         $this->api()->postJson("/api/event/{$id}/status", ['status_id' => $this->statusId('EV_CANCELLED')])->assertOk();
 
         $this->storeEvent(['end_at' => '2026-10-05 11:00:00'])->assertCreated();
-
-        $this->api()->putJson("/api/event/{$id}", $this->payload([
+        $this->storeEvent([
             'status_id' => $this->statusId('EV_CANCELLED'),
             'end_at' => '2026-10-05 11:00:00',
             'notes' => 'Client cancelled',
-        ]))->assertOk();
+        ])->assertCreated();
     }
 
     public function test_payload_is_validated(): void

@@ -2,11 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\IncludesLockFlags;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class PaymentResource extends JsonResource
 {
+    use IncludesLockFlags;
+
     /**
      * @return array<string, mixed>
      */
@@ -29,6 +32,7 @@ class PaymentResource extends JsonResource
             ]),
             'status_id' => $this->status_id,
             'status' => new StatusResource($this->whenLoaded('status')),
+            ...$this->lockFlags(),
             'payment_date' => $this->payment_date?->toDateString(),
             'amount' => $this->amount,
             'currency_id' => $this->currency_id,

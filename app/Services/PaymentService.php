@@ -9,12 +9,15 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\Concerns\GuardsLockedRecords;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PaymentService
 {
+    use GuardsLockedRecords;
+
     private const BALANCE_TOLERANCE = '0.01';
 
     public function __construct(
@@ -57,6 +60,7 @@ class PaymentService
     public function update(Payment $payment, array $data, User $actor): Payment
     {
         return DB::transaction(function () use ($payment, $data, $actor): Payment {
+            $this->assertEditable($payment->status);
             $contact = Contact::query()->findOrFail($data['contact_id']);
             $status = $this->resolveStatus($data['status_id']);
             $previousInvoiceId = $payment->invoice_id;

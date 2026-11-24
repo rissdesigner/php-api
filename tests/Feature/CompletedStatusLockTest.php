@@ -47,27 +47,29 @@ class CompletedStatusLockTest extends TestCase
 
         $this->api()->postJson("/api/opportunity/{$opportunity->id}/status", ['status_id' => $this->statusId('OPP_NEGOTIATION')])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.status_id.0', 'The status cannot be changed while there is an active invoice.');
+            ->assertJsonPath('errors.status_id.0', 'The record cannot be modified or deleted because it has related documents.');
 
-        $this->updateQuote($quote, 'QT_SENT')
+        $this->changeQuoteStatus($quote, 'QT_SENT')
             ->assertUnprocessable()
-            ->assertJsonPath('errors.status_id.0', 'The status cannot be changed while there is an active invoice.');
+            ->assertJsonPath('errors.status_id.0', 'The record cannot be modified or deleted because it has related documents.');
 
         $this->api()->postJson("/api/contact/{$this->contact->id}/status", ['status_id' => $this->statusId('CN_LOST')])
             ->assertUnprocessable()
             ->assertJsonPath('errors.status_id.0', 'The status of a registered client cannot be changed.');
     }
 
-    public function test_records_that_are_not_completed_can_change_status(): void
+    public function test_records_can_change_status_once_the_invoice_is_cancelled(): void
     {
         [$opportunity, $quote] = $this->invoicedSale();
-        $opportunity->update(['status_id' => $this->statusId('OPP_NEGOTIATION')]);
-        $quote->update(['status_id' => $this->statusId('QT_SENT')]);
+        $invoiceId = $quote->invoices()->value('id');
         $this->contact->update(['status_id' => $this->statusId('CN_QUALIFIED')]);
+
+        $this->api()->postJson("/api/invoice/{$invoiceId}/status", ['status_id' => $this->statusId('INV_CANCELLED')])
+            ->assertOk();
 
         $this->api()->postJson("/api/opportunity/{$opportunity->id}/status", ['status_id' => $this->statusId('OPP_PROPOSAL')])
             ->assertOk();
-        $this->updateQuote($quote, 'QT_DRAFT')->assertOk();
+        $this->changeQuoteStatus($quote, 'QT_DRAFT')->assertOk();
         $this->api()->postJson("/api/contact/{$this->contact->id}/status", ['status_id' => $this->statusId('CN_LOST')])
             ->assertOk();
     }
@@ -120,14 +122,9 @@ class CompletedStatusLockTest extends TestCase
         ];
     }
 
-    private function updateQuote(Quote $quote, string $status): TestResponse
+    private function changeQuoteStatus(Quote $quote, string $status): TestResponse
     {
-        return $this->api()->putJson("/api/quote/{$quote->id}", [
-            'expiration_date' => now()->addDays(15)->toDateString(),
-            'status_id' => $this->statusId($status),
-            'currency_id' => $this->mxn->id,
-            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
-        ]);
+        return $this->api()->postJson("/api/quote/{$quote->id}/status", ['status_id' => $this->statusId($status)]);
     }
 
     private function statusId(string $code): int

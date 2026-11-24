@@ -160,10 +160,10 @@ class PaymentsCrudTest extends TestCase
     {
         $invoice = $this->createInvoice();
 
-        $this->updateInvoice($invoice, 'INV_PAID')->assertOk();
+        $this->changeInvoiceStatus($invoice, 'INV_PAID')->assertOk();
         $this->assertTrue($invoice->fresh()->paid_at->isToday());
 
-        $this->updateInvoice($invoice, 'INV_ISSUED')->assertOk();
+        $this->changeInvoiceStatus($invoice, 'INV_ISSUED')->assertOk();
         $this->assertNull($invoice->fresh()->paid_at);
     }
 
@@ -172,13 +172,12 @@ class PaymentsCrudTest extends TestCase
         $invoice = $this->createInvoice();
         $payment = $this->storePayment(['invoice_id' => $invoice->id, 'amount' => 1160]);
 
-        $this->updatePayment($payment->json('data.id'), [
-            'invoice_id' => $invoice->id,
-            'amount' => 1160,
+        $this->api()->postJson('/api/payment/'.$payment->json('data.id').'/status', [
             'status_id' => $this->statusId('PAY_CANCEL'),
-        ])->assertOk()->assertJsonPath('data.invoice.balance', '1160.00');
+        ])->assertOk();
 
         $this->assertSame('INV_ISSUED', $invoice->fresh()->status->code);
+        $this->assertSame('1160.00', $invoice->fresh()->balance());
     }
 
     public function test_fully_paid_invoice_status_cannot_be_changed(): void
@@ -186,30 +185,34 @@ class PaymentsCrudTest extends TestCase
         $invoice = $this->createInvoice();
         $this->storePayment(['invoice_id' => $invoice->id, 'amount' => 1160])->assertCreated();
 
-        $this->updateInvoice($invoice, 'INV_ISSUED')
+        $this->changeInvoiceStatus($invoice, 'INV_ISSUED')
             ->assertUnprocessable()
-            ->assertJsonPath('errors.status_id.0', 'The status of a fully paid invoice cannot be changed.');
+            ->assertJsonPath('errors.status_id.0', 'The record cannot be modified or deleted because it has related documents.');
 
         $this->assertSame('INV_PAID', $invoice->fresh()->status->code);
-        $this->updateInvoice($invoice, 'INV_PAID')->assertOk();
+        $this->changeInvoiceStatus($invoice, 'INV_PAID')->assertOk();
     }
 
-    public function test_paid_invoice_status_can_change_when_payments_do_not_cover_the_total(): void
+    public function test_invoice_status_is_locked_until_its_payments_are_cancelled(): void
     {
         $invoice = $this->createInvoice();
-        $this->storePayment(['invoice_id' => $invoice->id, 'amount' => 500])->assertCreated();
-        $invoice->update(['status_id' => $this->statusId('INV_PAID')]);
+        $paymentId = $this->storePayment(['invoice_id' => $invoice->id, 'amount' => 500])->assertCreated()->json('data.id');
 
-        $this->updateInvoice($invoice, 'INV_ISSUED')->assertOk();
+        $this->changeInvoiceStatus($invoice, 'INV_CANCELLED')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('status_id');
 
-        $this->assertSame('INV_ISSUED', $invoice->fresh()->status->code);
+        $this->api()->postJson("/api/payment/{$paymentId}/status", ['status_id' => $this->statusId('PAY_CANCEL')])
+            ->assertOk();
+
+        $this->changeInvoiceStatus($invoice, 'INV_CANCELLED')->assertOk();
     }
 
-    public function test_moving_a_payment_to_another_invoice_recalculates_both(): void
+    public function test_moving_a_draft_payment_to_another_invoice_and_applying_it_recalculates_both(): void
     {
         $first = $this->createInvoice();
         $second = $this->createInvoice();
-        $payment = $this->storePayment(['invoice_id' => $first->id, 'amount' => 1160]);
+        $payment = $this->storePayment(['invoice_id' => $first->id, 'amount' => 1160, 'status_id' => $this->statusId('PAY_DRAFT')]);
 
         $this->updatePayment($payment->json('data.id'), ['invoice_id' => $second->id, 'amount' => 1160])->assertOk();
 
@@ -220,14 +223,15 @@ class PaymentsCrudTest extends TestCase
     public function test_update_keeps_the_exchange_rate_unless_the_currency_changes(): void
     {
         $usd = Currency::query()->where('slug', 'USD')->firstOrFail();
-        $payment = $this->storePayment(['currency_id' => $usd->id, 'amount' => 10]);
+        $draft = $this->statusId('PAY_DRAFT');
+        $payment = $this->storePayment(['currency_id' => $usd->id, 'amount' => 10, 'status_id' => $draft]);
         $usd->update(['rate' => '18.000000']);
 
-        $this->updatePayment($payment->json('data.id'), ['currency_id' => $usd->id, 'amount' => 12])
+        $this->updatePayment($payment->json('data.id'), ['currency_id' => $usd->id, 'amount' => 12, 'status_id' => $draft])
             ->assertOk()
             ->assertJsonPath('data.exchange_rate', '17.500000');
 
-        $this->updatePayment($payment->json('data.id'), ['amount' => 12])
+        $this->updatePayment($payment->json('data.id'), ['amount' => 12, 'status_id' => $draft])
             ->assertOk()
             ->assertJsonPath('data.exchange_rate', '1.000000');
     }
@@ -235,13 +239,13 @@ class PaymentsCrudTest extends TestCase
     public function test_payment_gets_a_sequential_folio_that_cannot_be_edited(): void
     {
         $year = now()->year;
-        $first = $this->storePayment()->assertCreated();
+        $first = $this->storePayment(['status_id' => $this->statusId('PAY_DRAFT')])->assertCreated();
         $second = $this->storePayment()->assertCreated();
 
         $first->assertJsonPath('data.slug', sprintf('PY-%d-000001', $year));
         $second->assertJsonPath('data.slug', sprintf('PY-%d-000002', $year));
 
-        $this->updatePayment($first->json('data.id'), ['slug' => 'PY-1999-999999', 'amount' => 20])
+        $this->updatePayment($first->json('data.id'), ['slug' => 'PY-1999-999999', 'amount' => 20, 'status_id' => $this->statusId('PAY_DRAFT')])
             ->assertOk()
             ->assertJsonPath('data.slug', sprintf('PY-%d-000001', $year));
     }
@@ -251,7 +255,8 @@ class PaymentsCrudTest extends TestCase
         $first = $this->createInvoice();
         $second = $this->createInvoice();
 
-        $payment = $this->storePayment(['invoice_id' => $first->id, 'sale_id' => $second->sale_id])
+        $draft = $this->statusId('PAY_DRAFT');
+        $payment = $this->storePayment(['invoice_id' => $first->id, 'sale_id' => $second->sale_id, 'status_id' => $draft])
             ->assertCreated()
             ->assertJsonPath('data.sale_id', $first->sale_id)
             ->assertJsonPath('data.sale_slug', $first->sale->slug);
@@ -263,11 +268,11 @@ class PaymentsCrudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.sale_slug', $first->sale->slug);
 
-        $this->updatePayment($payment->json('data.id'), ['invoice_id' => $second->id])
+        $this->updatePayment($payment->json('data.id'), ['invoice_id' => $second->id, 'status_id' => $draft])
             ->assertOk()
             ->assertJsonPath('data.sale_id', $second->sale_id);
 
-        $this->updatePayment($payment->json('data.id'), ['invoice_id' => null])
+        $this->updatePayment($payment->json('data.id'), ['invoice_id' => null, 'status_id' => $draft])
             ->assertOk()
             ->assertJsonPath('data.sale_id', null)
             ->assertJsonPath('data.sale_slug', null);
@@ -413,15 +418,9 @@ class PaymentsCrudTest extends TestCase
         ], $extra);
     }
 
-    private function updateInvoice(Invoice $invoice, string $status): TestResponse
+    private function changeInvoiceStatus(Invoice $invoice, string $status): TestResponse
     {
-        return $this->api()->putJson("/api/invoice/{$invoice->id}", [
-            'invoice_date' => now()->toDateString(),
-            'due_date' => now()->addDays(30)->toDateString(),
-            'status_id' => $this->statusId($status),
-            'currency_id' => $this->mxn->id,
-            'items' => [['product_id' => $this->product->id, 'quantity' => 1]],
-        ]);
+        return $this->api()->postJson("/api/invoice/{$invoice->id}/status", ['status_id' => $this->statusId($status)]);
     }
 
     private function createInvoice(?Contact $contact = null, string $status = 'INV_ISSUED'): Invoice

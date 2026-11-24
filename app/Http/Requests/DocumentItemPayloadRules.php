@@ -31,8 +31,8 @@ trait DocumentItemPayloadRules
     protected function documentDiscountRules(): array
     {
         return [
-            'discount' => ['sometimes', 'numeric', 'min:0'],
-            'discount_type' => ['sometimes', Rule::enum(DiscountType::class)],
+            'discount' => ['prohibited'],
+            'discount_type' => ['prohibited'],
             'notes' => ['sometimes', 'nullable', 'string'],
         ];
     }

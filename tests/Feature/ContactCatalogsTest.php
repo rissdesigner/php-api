@@ -77,7 +77,7 @@ class ContactCatalogsTest extends TestCase
             ->assertJsonPath('data.0.type', 'contact')
             ->assertJsonPath('data.0.status', 'draft')
             ->assertJsonPath('data.5.code', 'CN_CLIENT')
-            ->assertJsonPath('data.5.status', 'completed');
+            ->assertJsonPath('data.5.status', 'active');
     }
 
     public function test_it_lists_statuses_paginated_for_administration(): void

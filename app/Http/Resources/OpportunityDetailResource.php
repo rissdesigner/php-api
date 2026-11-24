@@ -2,11 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\IncludesLockFlags;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class OpportunityDetailResource extends JsonResource
 {
+    use IncludesLockFlags;
+
     /**
      * @return array<string, mixed>
      */
@@ -41,6 +44,7 @@ class OpportunityDetailResource extends JsonResource
                 'login' => $this->user?->login,
             ]),
             'status' => new StatusResource($this->whenLoaded('status')),
+            ...$this->lockFlags(),
             'currency' => new CurrencyResource($this->whenLoaded('currency')),
             'lost_reason' => new LostReasonResource($this->whenLoaded('lostReason')),
             'tags' => TagResource::collection($this->whenLoaded('tags')),

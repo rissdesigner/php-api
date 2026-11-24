@@ -2,11 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\IncludesLockFlags;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class ContactListResource extends JsonResource
 {
+    use IncludesLockFlags;
+
     /**
      * @return array<string, mixed>
      */
@@ -48,6 +51,7 @@ class ContactListResource extends JsonResource
             'updated_at' => $this->updated_at,
             'business' => new ContactBusinessResource($this->whenLoaded('business')),
             'status' => new StatusResource($this->whenLoaded('status')),
+            ...$this->lockFlags(),
             'summary' => [
                 'addresses' => $this->addresses_count,
                 'phones' => $this->phones_count,

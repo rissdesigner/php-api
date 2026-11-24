@@ -2,11 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\IncludesLockFlags;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class EventListResource extends JsonResource
 {
+    use IncludesLockFlags;
+
     /**
      * @return array<string, mixed>
      */
@@ -22,6 +25,7 @@ class EventListResource extends JsonResource
             'event_type' => new EventTypeResource($this->whenLoaded('eventType')),
             'status_id' => $this->status_id,
             'status' => new StatusResource($this->whenLoaded('status')),
+            ...$this->lockFlags(),
             'direction' => $this->direction,
             'outcome' => $this->outcome,
             'start_at' => $this->start_at,

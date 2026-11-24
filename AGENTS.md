@@ -4,7 +4,7 @@
 
 Backend API REST en Laravel 12 (PHP 8.2) para una aplicación Next.js.
 
-Las rutas API responden JSON. No usar Blade ni vistas web para el API.
+Las rutas API responden JSON. No usar Blade ni vistas web para responder al API. Excepción: plantillas Blade en `resources/views/pdf/` para generar documentos (cotizaciones, facturas), que se entregan como PDF y nunca como HTML.
 
 ## Reglas
 
@@ -20,10 +20,10 @@ Las rutas API responden JSON. No usar Blade ni vistas web para el API.
 - Comentarios solo cuando aporten contexto (el porqué, una decisión o un detalle no obvio). No comentar lo que el código ya dice.
 - Escribir código simple y directo. Evitar abstracciones preventivas.
 - No modificar `.env` ni incluir secretos en el código.
-- No agregar dependencias nuevas sin necesidad. Sanctum sí está previsto para este proyecto.
+- No agregar dependencias nuevas sin necesidad. Sanctum sí está previsto para este proyecto, y `barryvdh/laravel-dompdf` para generar los PDF.
 - Mantener los cambios enfocados en la tarea solicitada y evitar refactorizaciones no relacionadas.
 - Configurar CORS y `APP_URL` para el frontend Next.js. No hardcodear orígenes en el código.
-- Localizar solo mensajes y textos generados por la API según `users.language` del usuario autenticado. Sin autenticación, inglés. No traducir contenido de la base de datos. Usar `__('English text')` con traducciones en `lang/es.json` (clave = inglés). Añadir el español en ese archivo al introducir un texto nuevo.
+- Localizar solo mensajes y textos generados por la API según `users.language` del usuario autenticado. Sin autenticación, inglés. No traducir contenido de la base de datos. Usar `__('English text')` con traducciones en `lang/es.json` (clave = inglés). Añadir el español en ese archivo al introducir un texto nuevo. Excepción: los documentos para el cliente (PDF de cotización o factura) usan `contacts.language` del cliente y, si no tiene, el del usuario autenticado.
 
 ## Validación
 

@@ -50,7 +50,8 @@ class DocumentStatusChangeTest extends TestCase
     {
         $quote = $this->createQuote();
         $invoice = $this->createInvoice();
-        $payment = $this->createPayment($invoice, 100, 'PAY_DRAFT');
+        // On its own invoice: a payment locks the invoice it belongs to.
+        $payment = $this->createPayment($this->createInvoice(), 100, 'PAY_DRAFT');
         $user = User::factory()->create(['role' => 'user', 'language' => Language::English]);
         $this->grantPermission($user, 'GET_QUOTES', 'GET_INVOICES', 'GET_PAYMENTS');
 
@@ -109,7 +110,7 @@ class DocumentStatusChangeTest extends TestCase
 
         $this->api()->postJson("/api/quote/{$quote->id}/status", ['status_id' => $this->statusId('QT_SENT')])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.status_id.0', 'The status cannot be changed while there is an active invoice.');
+            ->assertJsonPath('errors.status_id.0', 'The record cannot be modified or deleted because it has related documents.');
 
         $this->assertSame('QT_ACCEPTED', $quote->fresh()->status->code);
     }
@@ -168,7 +169,7 @@ class DocumentStatusChangeTest extends TestCase
 
         $this->api()->postJson("/api/invoice/{$invoice->id}/status", ['status_id' => $this->statusId('INV_ISSUED')])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.status_id.0', 'The status of a fully paid invoice cannot be changed.');
+            ->assertJsonPath('errors.status_id.0', 'The record cannot be modified or deleted because it has related documents.');
 
         $this->assertSame('INV_PAID', $invoice->fresh()->status->code);
     }

@@ -15,13 +15,15 @@ use App\Models\Sale;
 use App\Models\Status;
 use App\Models\Tax;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
+use App\Services\Concerns\GuardsLockedRecords;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class QuoteService
 {
+    use GuardsLockedRecords;
+
     public function __construct(
         private SaleService $sales,
         private SequenceService $sequences,
@@ -61,11 +63,7 @@ class QuoteService
             }
 
             $itemsInput = $this->normalizeItems($data['items'] ?? []);
-            $totals = $this->totals->calculate(
-                $itemsInput,
-                $data['discount'] ?? 0,
-                $data['discount_type'] ?? DiscountType::Fixed->value,
-            );
+            $totals = $this->totals->calculate($itemsInput);
 
             $quote = Quote::query()->create([
                 'slug' => $this->sequences->generateFolio('quote'),
@@ -77,8 +75,7 @@ class QuoteService
                 'currency_id' => $currency->id,
                 'exchange_rate' => $this->exchangeRates->rateFor($currency),
                 'subtotal' => $totals['subtotal'],
-                'discount' => $data['discount'] ?? 0,
-                'discount_type' => $data['discount_type'] ?? DiscountType::Fixed->value,
+                'discount' => $totals['discount'],
                 'tax' => $totals['tax'],
                 'total' => $totals['total'],
                 'notes' => $data['notes'] ?? null,
@@ -99,20 +96,13 @@ class QuoteService
     {
         return DB::transaction(function () use ($quote, $data, $actor): Quote {
             $previous = $quote->status;
+            $this->assertEditable($previous);
+            $this->assertHasNoBlockingDocuments($quote->hasBlockingInvoice());
             $status = $this->resolveStatus($data['status_id']);
             $statusChanged = (int) $quote->status_id !== $status->id;
-
-            if ($statusChanged) {
-                $this->assertStatusCanChange($quote, $previous);
-            }
-
             $currency = Currency::query()->findOrFail($data['currency_id']);
             $itemsInput = $this->normalizeItems($data['items']);
-            $totals = $this->totals->calculate(
-                $itemsInput,
-                $data['discount'] ?? 0,
-                $data['discount_type'] ?? DiscountType::Fixed->value,
-            );
+            $totals = $this->totals->calculate($itemsInput);
 
             $quote->fill([
                 'expiration_date' => $data['expiration_date'],
@@ -120,8 +110,7 @@ class QuoteService
                 'currency_id' => $currency->id,
                 'exchange_rate' => $this->exchangeRates->rateFor($currency),
                 'subtotal' => $totals['subtotal'],
-                'discount' => $data['discount'] ?? 0,
-                'discount_type' => $data['discount_type'] ?? DiscountType::Fixed->value,
+                'discount' => $totals['discount'],
                 'tax' => $totals['tax'],
                 'total' => $totals['total'],
                 'notes' => $data['notes'] ?? null,
@@ -156,7 +145,7 @@ class QuoteService
                 return $quote;
             }
 
-            $this->assertStatusCanChange($quote, $previous);
+            $this->assertHasNoBlockingDocuments($quote->hasBlockingInvoice());
 
             $quote->update(['status_id' => $status->id]);
             $this->logs->recordStatusChange($quote->sale_id, $previous, $status, $actor);
@@ -165,21 +154,17 @@ class QuoteService
         });
     }
 
-    private function assertStatusCanChange(Quote $quote, ?Status $previous): void
-    {
-        if ($previous?->status === StatusLifecycle::Completed && $quote->hasBlockingInvoice()) {
-            throw ValidationException::withMessages([
-                'status_id' => __('The status cannot be changed while there is an active invoice.'),
-            ]);
-        }
-    }
-
     public function destroy(Quote $quote, User $actor, string $reason): void
     {
-        $completed = fn (Builder $status) => $status->lifecycle(StatusLifecycle::Completed);
+        if ($quote->status?->status === StatusLifecycle::Freeze) {
+            throw ValidationException::withMessages([
+                'status_id' => __('The record cannot be deleted because it is frozen.'),
+            ]);
+        }
 
-        if ($quote->status()->lifecycle(StatusLifecycle::Completed)->exists()
-            || $quote->invoices()->whereHas('status', $completed)->exists()) {
+        $this->assertHasNoBlockingDocuments($quote->hasBlockingInvoice());
+
+        if ($quote->status?->status === StatusLifecycle::Completed) {
             throw ValidationException::withMessages([
                 'status_id' => __('The record cannot be deleted because it has a completed document.'),
             ]);
@@ -221,12 +206,11 @@ class QuoteService
                 'contact_id' => $quote->contact_id,
                 'parent_quote_id' => $quote->id,
                 'expiration_date' => $quote->expiration_date,
-                'status_id' => $quote->status_id,
+                'status_id' => Status::query()->where('code', 'QT_DRAFT')->value('id'),
                 'currency_id' => $quote->currency_id,
                 'exchange_rate' => $quote->exchange_rate,
                 'subtotal' => $quote->subtotal,
                 'discount' => $quote->discount,
-                'discount_type' => $quote->discount_type,
                 'tax' => $quote->tax,
                 'total' => $quote->total,
                 'notes' => $quote->notes,

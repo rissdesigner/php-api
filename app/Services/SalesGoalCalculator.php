@@ -283,7 +283,7 @@ class SalesGoalCalculator
      */
     private function countableLifecycles(): array
     {
-        return [StatusLifecycle::Active->value, StatusLifecycle::Completed->value];
+        return [StatusLifecycle::Active->value, StatusLifecycle::Freeze->value, StatusLifecycle::Completed->value];
     }
 
     /**

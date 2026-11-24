@@ -620,6 +620,7 @@ class PermissionCatalogSeeder extends Seeder
                     [
                         $this->route('GET', 'quotes'),
                         $this->route('GET', 'quote/{quote}'),
+                        $this->route('GET', 'quote/{quote}/pdf'),
                         $this->route('GET', 'sale/{sale}'),
                         $this->route('GET', 'statuses/{statusType}'),
                         $this->route('GET', 'catalogs/currencies'),
@@ -669,8 +670,8 @@ class PermissionCatalogSeeder extends Seeder
                     'QUOTE_APPLY_DISCOUNT',
                     'Apply discounts',
                     'Aplicar descuentos',
-                    'Apply a header or line discount when saving a quote.',
-                    'Aplicar un descuento de encabezado o de línea al guardar una cotización.',
+                    'Apply a line discount when saving a quote.',
+                    'Aplicar un descuento por partida al guardar una cotización.',
                     5,
                     []
                 ),
@@ -717,6 +718,7 @@ class PermissionCatalogSeeder extends Seeder
                     [
                         $this->route('GET', 'invoices'),
                         $this->route('GET', 'invoice/{invoice}'),
+                        $this->route('GET', 'invoice/{invoice}/pdf'),
                         $this->route('GET', 'sale/{sale}'),
                         $this->route('GET', 'statuses/{statusType}'),
                         $this->route('GET', 'catalogs/currencies'),

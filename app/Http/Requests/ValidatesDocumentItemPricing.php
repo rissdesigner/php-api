@@ -20,27 +20,8 @@ trait ValidatesDocumentItemPricing
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            $this->validateHeaderDiscount($validator);
             $this->validateItemPricing($validator);
         });
-    }
-
-    private function validateHeaderDiscount(Validator $validator): void
-    {
-        $discount = $this->input('discount', 0);
-
-        if (! is_numeric($discount) || bccomp((string) $discount, '0', 2) <= 0) {
-            return;
-        }
-
-        if ($this->userCan('QUOTE_APPLY_DISCOUNT')) {
-            return;
-        }
-
-        $validator->errors()->add(
-            'discount',
-            $this->discountNotAllowedMessage()
-        );
     }
 
     private function userCan(string $slug): bool

@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Concerns\AppliesListFilters;
 use App\Concerns\FiltersBySalesGoal;
+use App\Concerns\HasLockFlags;
 use App\Concerns\VisibleThroughSale;
-use App\Enums\DiscountType;
 use App\Enums\StatusLifecycle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Quote extends Model
 {
-    use AppliesListFilters, FiltersBySalesGoal, SoftDeletes, VisibleThroughSale;
+    use AppliesListFilters, FiltersBySalesGoal, HasLockFlags, SoftDeletes, VisibleThroughSale;
 
     protected $fillable = [
         'slug',
@@ -28,7 +28,6 @@ class Quote extends Model
         'exchange_rate',
         'subtotal',
         'discount',
-        'discount_type',
         'tax',
         'total',
         'notes',
@@ -43,7 +42,6 @@ class Quote extends Model
             'exchange_rate' => 'decimal:6',
             'subtotal' => 'decimal:2',
             'discount' => 'decimal:2',
-            'discount_type' => DiscountType::class,
             'tax' => 'decimal:2',
             'total' => 'decimal:2',
         ];
@@ -96,11 +94,45 @@ class Quote extends Model
 
     public function hasBlockingInvoice(): bool
     {
-        return $this->invoices()->blocking()->exists();
+        return $this->preloadedExists('has_blocking_invoice', fn () => $this->invoices()->blocking()->exists());
+    }
+
+    public function canEdit(): bool
+    {
+        return ! $this->status?->locksEditing() && ! $this->hasBlockingInvoice();
+    }
+
+    public function canChangeStatus(): bool
+    {
+        return ! $this->hasBlockingInvoice();
+    }
+
+    public function canDelete(): bool
+    {
+        return ! in_array($this->status?->status, [StatusLifecycle::Freeze, StatusLifecycle::Completed], true)
+            && ! $this->hasBlockingInvoice();
     }
 
     /**
-     * Quotes still awaiting an answer: draft or active status (not accepted, rejected, expired or cancelled).
+     * @param  Builder<Quote>  $query
+     */
+    public function scopeWithLockFlags(Builder $query): void
+    {
+        $query->withExists(['invoices as has_blocking_invoice' => fn (Builder $invoices) => $invoices->blocking()]);
+    }
+
+    /**
+     * Quotes that lock their opportunity: anything not cancelled or closed.
+     *
+     * @param  Builder<Quote>  $query
+     */
+    public function scopeBlocking(Builder $query): void
+    {
+        $query->whereHas('status', fn (Builder $status) => $status->live());
+    }
+
+    /**
+     * Quotes still awaiting an answer: draft, active or frozen status (not accepted, rejected, expired or cancelled).
      *
      * @param  Builder<Quote>  $query
      */
@@ -108,7 +140,7 @@ class Quote extends Model
     {
         $query->whereHas(
             'status',
-            fn (Builder $status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active)
+            fn (Builder $status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active, StatusLifecycle::Freeze)
         );
     }
 

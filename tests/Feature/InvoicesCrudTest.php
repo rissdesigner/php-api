@@ -247,17 +247,45 @@ class InvoicesCrudTest extends TestCase
 
         $store(['unit_price' => 1200])->assertJsonValidationErrors(['items.0.unit_price']);
         $store(['discount' => 1])->assertJsonValidationErrors(['items.0.discount']);
-        $store([], ['discount' => 1])->assertJsonValidationErrors(['discount']);
+        $store([], ['discount' => 50, 'discount_type' => 'percentage'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['discount', 'discount_type']);
         $store(['unit_price' => 1000])->assertCreated();
 
-        $this->grantPermission($actor, 'QUOTE_EDIT_PRICE', 'QUOTE_APPLY_DISCOUNT');
+        $this->grantPermission($actor, 'PUT_INVOICE_ID', 'QUOTE_EDIT_PRICE', 'QUOTE_APPLY_DISCOUNT');
 
         $store(['unit_price' => 900])->assertJsonValidationErrors(['items.0.unit_price']);
         $store(['discount' => 100, 'discount_type' => 'percentage'])->assertJsonValidationErrors(['items.0.discount']);
         $store(['discount' => 1000, 'discount_type' => 'fixed'])->assertJsonValidationErrors(['items.0.discount']);
-        $store(['unit_price' => 1200, 'discount' => 10, 'discount_type' => 'percentage'])
+        $created = $store([
+            'unit_price' => 1200,
+            'discount' => 10,
+            'discount_type' => 'percentage',
+        ])
             ->assertCreated()
-            ->assertJsonPath('data.items.0.unit_price', '1200.00');
+            ->assertJsonPath('data.items.0.unit_price', '1200.00')
+            ->assertJsonPath('data.discount', '120.00')
+            ->assertJsonPath('data.subtotal', '1200.00')
+            ->assertJsonPath('data.tax', '172.80')
+            ->assertJsonPath('data.total', '1252.80');
+
+        $this->actingAsApi($actor)
+            ->putJson('/api/invoice/'.$created->json('data.id'), [
+                'invoice_date' => now()->toDateString(),
+                'due_date' => now()->addDays(30)->toDateString(),
+                'status_id' => $statusId,
+                'currency_id' => $mxn->id,
+                'items' => [[
+                    'product_id' => $product->id,
+                    'quantity' => 1,
+                    'unit_price' => 1200,
+                    'discount' => 10,
+                    'discount_type' => 'percentage',
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.discount', '120.00')
+            ->assertJsonPath('data.total', '1252.80');
     }
 
     /**
