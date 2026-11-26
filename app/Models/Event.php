@@ -72,9 +72,12 @@ class Event extends Model
         return ! $this->status?->locksEditing();
     }
 
+    /**
+     * A completed event keeps its status; cancelled events can still be reopened.
+     */
     public function canChangeStatus(): bool
     {
-        return true;
+        return $this->status?->status !== StatusLifecycle::Completed;
     }
 
     public function canDelete(): bool

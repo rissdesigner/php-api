@@ -54,6 +54,7 @@
     "A cancelled invoice does not accept payments.": "Una factura cancelada no acepta pagos.",
     "The amount exceeds the invoice balance (:balance :currency).": "El monto excede el saldo de la factura (:balance :currency).",
     "The status of a registered client cannot be changed.": "El estatus de un cliente registrado no se puede cambiar.",
+    "The status of a completed event cannot be changed.": "El estatus de un evento realizado no se puede cambiar.",
     "The timer cannot be started on a completed event.": "El contador no se puede iniciar en un evento completado.",
     "Another event has a running timer.": "Otro evento tiene el contador en curso.",
     "The weights of the metrics must add up to 100.": "La suma de los pesos de las métricas debe ser 100.",

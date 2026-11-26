@@ -66,6 +66,7 @@ class EventService
      */
     public function updateStatus(Event $event, array $data, User $actor): Event
     {
+        $this->assertStatusCanChange($event, (int) $data['status_id']);
         $status = $this->resolveStatus((int) $data['status_id']);
 
         return DB::transaction(function () use ($event, $data, $actor, $status): Event {
@@ -87,6 +88,17 @@ class EventService
             $event->update(['deleted_reason' => $reason, 'updated_by' => $actor->id]);
             $event->delete();
         });
+    }
+
+    private function assertStatusCanChange(Event $event, int $statusId): void
+    {
+        if ((int) $event->status_id === $statusId || $event->canChangeStatus()) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'status_id' => __('The status of a completed event cannot be changed.'),
+        ]);
     }
 
     /**

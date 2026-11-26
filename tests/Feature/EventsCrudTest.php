@@ -171,12 +171,41 @@ class EventsCrudTest extends TestCase
             ->assertJsonPath('data.contact_id', $this->first->id);
 
         $this->assertNotNull(Event::query()->findOrFail($id)->completed_at);
+    }
+
+    public function test_completed_events_keep_their_status(): void
+    {
+        $id = $this->storeEvent()->json('data.id');
+
+        $this->api()->postJson("/api/event/{$id}/status", ['status_id' => $this->statusId('EV_COMPLETED')])
+            ->assertOk()
+            ->assertJsonPath('data.can_change_status', false);
+
+        $this->api()->getJson("/api/event/{$id}")->assertOk()->assertJsonPath('data.can_change_status', false);
+
+        $this->api()->postJson("/api/event/{$id}/status", ['status_id' => $this->statusId('EV_PENDING')])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('status_id');
+
+        $this->api()->postJson("/api/event/{$id}/status", ['status_id' => $this->statusId('EV_COMPLETED')])
+            ->assertOk();
+
+        $event = Event::query()->with('status')->findOrFail($id);
+        $this->assertSame('EV_COMPLETED', $event->status->code);
+        $this->assertNotNull($event->completed_at);
+    }
+
+    public function test_cancelled_events_can_be_reopened(): void
+    {
+        $id = $this->storeEvent()->json('data.id');
+
+        $this->api()->postJson("/api/event/{$id}/status", ['status_id' => $this->statusId('EV_CANCELLED')])
+            ->assertOk()
+            ->assertJsonPath('data.can_change_status', true);
 
         $this->api()->postJson("/api/event/{$id}/status", ['status_id' => $this->statusId('EV_PENDING')])
             ->assertOk()
             ->assertJsonPath('data.status.code', 'EV_PENDING');
-
-        $this->assertNull(Event::query()->findOrFail($id)->completed_at);
     }
 
     public function test_update_status_rejects_statuses_of_other_types(): void

@@ -85,17 +85,21 @@ class StatusEditLockTest extends TestCase
         $this->updatePayment($id, 'PAY_DRAFT')->assertOk()->assertJsonPath('data.amount', '250.00');
     }
 
-    public function test_completed_or_cancelled_events_are_read_only_until_they_are_reopened(): void
+    public function test_cancelled_events_are_read_only_until_reopened_and_completed_events_stay_locked(): void
     {
         $id = $this->api()->postJson('/api/event', $this->eventPayload('EV_PENDING'))->assertCreated()->json('data.id');
 
-        foreach (['EV_COMPLETED', 'EV_CANCELLED'] as $code) {
-            $this->changeStatus("/api/event/{$id}", $code)->assertOk();
-            $this->updateEvent($id)->assertUnprocessable()->assertJsonPath('errors.status_id.0', self::LOCKED);
-        }
+        $this->changeStatus("/api/event/{$id}", 'EV_CANCELLED')->assertOk();
+        $this->updateEvent($id)->assertUnprocessable()->assertJsonPath('errors.status_id.0', self::LOCKED);
 
         $this->changeStatus("/api/event/{$id}", 'EV_RESCHEDULED')->assertOk();
         $this->updateEvent($id)->assertOk()->assertJsonPath('data.name', 'Follow-up');
+
+        $this->changeStatus("/api/event/{$id}", 'EV_COMPLETED')->assertOk();
+        $this->updateEvent($id)->assertUnprocessable()->assertJsonPath('errors.status_id.0', self::LOCKED);
+        $this->changeStatus("/api/event/{$id}", 'EV_RESCHEDULED')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('status_id');
     }
 
     public function test_lists_and_details_expose_the_lock_flags_of_contacts_payments_and_events(): void
@@ -106,7 +110,7 @@ class StatusEditLockTest extends TestCase
 
         $this->assertLockFlags("/api/contacts?filter[id]={$this->contact->id}", "/api/contact/{$this->contact->id}", [true, false, true]);
         $this->assertLockFlags("/api/payments?filter[id]={$paymentId}", "/api/payment/{$paymentId}", [false, true, true]);
-        $this->assertLockFlags("/api/events?filter[id]={$eventId}", "/api/event/{$eventId}", [false, true, true]);
+        $this->assertLockFlags("/api/events?filter[id]={$eventId}", "/api/event/{$eventId}", [false, false, true]);
 
         $this->createOpportunity();
         $this->contact->update(['status_id' => $this->statusId('CN_DISQUALIFIED')]);
