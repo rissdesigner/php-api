@@ -77,12 +77,73 @@ The API is now available at `http://php-api.test`. If the parent directory is al
 
 For HTTPS, run `valet secure php-api` and change `APP_URL` to `https://php-api.test`.
 
+## Outbound email (SMTP)
+
+`.env.example` ships with `MAIL_MAILER=log`: messages are written to the log, not delivered. To send real mail, set SMTP in `.env` and keep `MAIL_FROM_ADDRESS` as an address the provider accepts (SPF/DKIM). From stays that system address; the seller's name and Reply-To come from the authenticated user.
+
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.example.com
+MAIL_PORT=587
+MAIL_SCHEME=smtp
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_FROM_ADDRESS="no-reply@example.com"
+MAIL_FROM_NAME="${APP_NAME}"
+```
+
+Gmail: enable 2-Step Verification, create an [App password](https://myaccount.google.com/apppasswords), then `MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, `MAIL_SCHEME=smtp` (STARTTLS is negotiated on 587; `tls` is not a valid scheme and every send fails), and the same Gmail address in `MAIL_USERNAME` and `MAIL_FROM_ADDRESS`. If Google says that option is not available for the account, SMTP with a password will not work; use another provider.
+
+After changing mail settings, run `php artisan config:clear`. Sending also needs a queue worker (see below).
+
+## Queue
+
+`.env` uses `QUEUE_CONNECTION=database`. Outbound email and RAG indexing run as jobs. Without a worker they stay pending.
+
+**Develop** (leave this running in a terminal):
+
+```bash
+php artisan queue:work
+```
+
+**Production:** do not start `queue:work` over SSH and leave the session. Run it as a supervised process that restarts on failure and on deploy, for example [Supervisor](https://laravel.com/docs/12.x/queues#supervisor-configuration):
+
+```ini
+[program:php-api-worker]
+process_name=%(program_name)s_%(process_num)02d
+command=php /path/to/php-api/artisan queue:work database --sleep=1 --tries=1 --timeout=120
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+user=www-data
+numprocs=1
+redirect_stderr=true
+stdout_logfile=/path/to/php-api/storage/logs/worker.log
+```
+
+After a deploy: `php artisan config:cache` and `php artisan queue:restart` so workers pick up the new code.
+
+## AI assistant
+
+Set `LLM_DRIVER` and the matching API key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`). Assistant search also needs embeddings (`EMBEDDING_API_KEY` or it falls back to `GEMINI_API_KEY`).
+
+Index existing notes, events and PDF attachments once (and again after a large seed or when changing the embeddings model, with `--fresh`):
+
+```bash
+php artisan rag:index
+```
+
+Then keep the queue worker running so new notes are indexed (`RAG_AUTO_INDEX=true`) and so the assistant and email jobs run.
+
 ## Optional services
 
-| Variable            | Used for                              |
-| ------------------- | ------------------------------------- |
-| `ANTHROPIC_API_KEY` | AI-generated contact summaries        |
-| `BANXICO_TOKEN`     | Exchange rates from the Banxico API   |
+| Variable            | Used for                                      |
+| ------------------- | --------------------------------------------- |
+| `ANTHROPIC_API_KEY` | LLM (default `LLM_DRIVER=anthropic`)          |
+| `GEMINI_API_KEY`    | LLM (`LLM_DRIVER=gemini`) and RAG embeddings  |
+| `OPENAI_API_KEY`    | LLM (`LLM_DRIVER=openai`)                     |
+| `BANXICO_TOKEN`     | Exchange rates from the Banxico API           |
 
 ## Tests and code style
 

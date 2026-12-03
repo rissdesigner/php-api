@@ -7,11 +7,15 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class CompanyService
 {
-    public function __construct(private AddressService $addresses) {}
+    public function __construct(
+        private AddressService $addresses,
+        private EmailSignatureTemplate $signatures,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -49,26 +53,43 @@ class CompanyService
         $company->delete();
     }
 
+    /**
+     * Each upload gets its own name and the previous file stays, because emails already sent still point at it.
+     */
     public function storeImage(Company $company, UploadedFile $file): Company
     {
         $path = sprintf(
-            'companies/%d/%s_image.%s',
+            'companies/%d/%s_%s.%s',
             $company->id,
             now()->format('Y-m-d'),
+            Str::lower(Str::random(8)),
             $file->guessExtension() ?: $file->extension()
         );
 
-        $this->deleteStoredImage($company);
         Storage::disk('public')->putFileAs(dirname($path), $file, basename($path));
-        $company->update(['image' => $path]);
 
-        return $company;
+        return $this->changeImage($company, $path);
     }
 
+    /**
+     * Keeps the file for the same reason as storeImage; it goes away when the company is deleted.
+     */
     public function deleteImage(Company $company): Company
     {
-        $this->deleteStoredImage($company);
-        $company->update(['image' => null]);
+        return $this->changeImage($company, null);
+    }
+
+    private function changeImage(Company $company, ?string $path): Company
+    {
+        $previous = $company->image;
+
+        DB::transaction(function () use ($company, $path, $previous): void {
+            $company->update(['image' => $path]);
+
+            if ($previous) {
+                $this->signatures->replaceLogo($company, $previous);
+            }
+        });
 
         return $company;
     }

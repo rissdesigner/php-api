@@ -22,6 +22,7 @@ return [
     ],
     'regex' => 'El formato del campo :attribute es inválido.',
     'required' => 'El campo :attribute es obligatorio.',
+    'required_if_accepted' => 'El campo :attribute es obligatorio cuando :other es aceptado.',
     'same' => 'El campo :attribute y :other deben coincidir.',
     'string' => 'El campo :attribute debe ser una cadena de caracteres.',
     'password' => [

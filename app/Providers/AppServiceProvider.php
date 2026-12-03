@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\EmailDocumentType;
 use App\Models\Contact;
 use App\Models\ContactLog;
 use App\Models\ContactLogAttachment;
@@ -12,6 +13,7 @@ use App\Services\Llm\EmbeddingClient;
 use App\Services\Llm\LlmClient;
 use App\Services\Llm\OpenAiEmbeddingClient;
 use App\Services\Llm\OpenAiLlmClient;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -49,6 +51,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Short aliases for documents an email can reference. Not enforced: Sanctum stores the full class on tokenable.
+        Relation::morphMap(EmailDocumentType::morphMap());
+
         Sanctum::authenticateAccessTokensUsing(function ($accessToken, bool $isValid) {
             if (! $isValid) {
                 return false;
@@ -62,7 +67,7 @@ class AppServiceProvider extends ServiceProvider
 
         // PostgreSQL fails when an integer id is compared with text, so non-numeric ids get a 404 before reaching the query.
         Route::patterns(array_fill_keys([
-            'attachment', 'contact', 'conversation', 'event', 'invoice', 'log', 'opportunity', 'payment', 'permission',
+            'attachment', 'contact', 'conversation', 'email', 'event', 'invoice', 'log', 'opportunity', 'payment', 'permission',
             'profile', 'quote', 'sale', 'salesGoal', 'salesGoalPayment', 'status', 'user',
         ], '[0-9]+'));
 

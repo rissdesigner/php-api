@@ -25,6 +25,7 @@ class UserDetailResource extends JsonResource
             'company_id' => $this->company_id,
             'light_mode' => $this->light_mode,
             'notes' => $this->notes,
+            'email_signature' => $this->email_signature,
             'language' => $this->language?->value,
             'image_profile' => $this->image_profile,
             'updated_by' => $this->updated_by,

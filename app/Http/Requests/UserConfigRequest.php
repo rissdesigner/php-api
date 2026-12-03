@@ -13,7 +13,7 @@ class UserConfigRequest extends FormRequest
     /**
      * @var list<string>
      */
-    public const ALLOWED = ['light_mode', 'language'];
+    public const ALLOWED = ['light_mode', 'language', 'email_signature'];
 
     public function authorize(): bool
     {
@@ -35,6 +35,7 @@ class UserConfigRequest extends FormRequest
         return [
             'light_mode' => ['sometimes', 'boolean'],
             'language' => ['sometimes', Rule::enum(Language::class)],
+            'email_signature' => ['sometimes', 'nullable', 'string', 'max:20000'],
         ];
     }
 

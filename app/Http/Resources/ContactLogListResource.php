@@ -2,13 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\ResolvesLogEmail;
 use App\Http\Resources\Concerns\ResolvesLogViewerReaction;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class ContactLogListResource extends JsonResource
 {
-    use ResolvesLogViewerReaction;
+    use ResolvesLogEmail, ResolvesLogViewerReaction;
 
     /**
      * @return array<string, mixed>
@@ -25,6 +26,7 @@ class ContactLogListResource extends JsonResource
             'score' => $this->score,
             'description' => $this->description,
             'comment' => $this->comment,
+            'email' => $this->logEmail(),
             'created_by' => $this->created_by,
             'created_by_login' => $this->createdBy?->login,
             'created_by_name' => $this->createdBy?->name,

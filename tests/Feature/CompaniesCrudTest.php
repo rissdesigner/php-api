@@ -129,26 +129,75 @@ class CompaniesCrudTest extends TestCase
             ->assertJsonValidationErrors(['name']);
     }
 
-    public function test_company_image_is_stored_and_deleted(): void
+    public function test_company_image_gets_a_unique_name_and_old_files_are_kept(): void
     {
         Storage::fake('public');
         $actor = User::factory()->create(['role' => 'admin']);
         $company = Company::factory()->create();
-        $path = sprintf('companies/%d/%s_image.png', $company->id, now()->format('Y-m-d'));
+        $pattern = sprintf('#\Acompanies/%d/%s_[a-z0-9]{8}\.png\z#', $company->id, now()->format('Y-m-d'));
 
-        $this->actingAsApi($actor)
+        $first = $this->actingAsApi($actor)
             ->post("/api/company/{$company->id}/image", ['image' => UploadedFile::fake()->image('logo.png')])
             ->assertOk()
-            ->assertJsonPath('data.image', $path);
+            ->json('data.image');
 
-        Storage::disk('public')->assertExists($path);
+        $second = $this->actingAsApi($actor)
+            ->post("/api/company/{$company->id}/image", ['image' => UploadedFile::fake()->image('logo.png')])
+            ->assertOk()
+            ->json('data.image');
+
+        $this->assertMatchesRegularExpression($pattern, $first);
+        $this->assertMatchesRegularExpression($pattern, $second);
+        $this->assertNotSame($first, $second);
+        $this->assertSame($second, $company->fresh()->image);
 
         $this->actingAsApi($actor)
             ->deleteJson("/api/company/{$company->id}/image")
             ->assertOk()
             ->assertJsonPath('data.image', null);
 
-        Storage::disk('public')->assertMissing($path);
+        Storage::disk('public')->assertExists([$first, $second]);
+    }
+
+    public function test_changing_the_company_logo_updates_saved_signatures(): void
+    {
+        Storage::fake('public', ['url' => config('filesystems.disks.public.url')]);
+        $actor = User::factory()->create(['role' => 'admin']);
+        $company = Company::factory()->create(['name' => 'Acme']);
+
+        $old = $this->actingAsApi($actor)
+            ->post("/api/company/{$company->id}/image", ['image' => UploadedFile::fake()->image('old.png', 786, 826)])
+            ->json('data.image');
+        $oldUrl = Storage::disk('public')->url($old);
+
+        $current = User::factory()->create([
+            'email_signature' => '<p>Ada</p><p><img src="'.$oldUrl.'" alt="Acme" width="95" height="100" /></p>',
+        ]);
+        $otherHost = User::factory()->create([
+            'email_signature' => '<p>Grace</p><p><img src="http://old-host.test/storage/'.$old.'" alt="Acme" /></p>',
+        ]);
+        $unrelated = User::factory()->create([
+            'email_signature' => '<p>Linus</p><p><img src="https://cdn.example.com/other.png" alt="Other" /></p>',
+        ]);
+
+        $new = $this->actingAsApi($actor)
+            ->post("/api/company/{$company->id}/image", ['image' => UploadedFile::fake()->image('new.png', 400, 200)])
+            ->assertOk()
+            ->json('data.image');
+        $newLogo = '<img src="'.Storage::disk('public')->url($new).'" alt="Acme" width="200" height="100" />';
+
+        $this->assertSame('<p>Ada</p><p>'.$newLogo.'</p>', $current->fresh()->email_signature);
+        $this->assertSame('<p>Grace</p><p>'.$newLogo.'</p>', $otherHost->fresh()->email_signature);
+        $this->assertSame($unrelated->email_signature, $unrelated->fresh()->email_signature);
+        Storage::disk('public')->assertExists($old);
+
+        $this->actingAsApi($actor)
+            ->deleteJson("/api/company/{$company->id}/image")
+            ->assertOk();
+
+        $this->assertSame('<p>Ada</p>', $current->fresh()->email_signature);
+        $this->assertSame('<p>Grace</p>', $otherHost->fresh()->email_signature);
+        Storage::disk('public')->assertExists([$old, $new]);
     }
 
     public function test_company_with_active_users_cannot_be_deleted(): void

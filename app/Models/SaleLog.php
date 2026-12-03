@@ -26,6 +26,7 @@ class SaleLog extends Model
         'score',
         'description',
         'comment',
+        'email_id',
         'created_by',
         'updated_by',
     ];
@@ -101,6 +102,11 @@ class SaleLog extends Model
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    public function email(): BelongsTo
+    {
+        return $this->belongsTo(Email::class);
     }
 
     public function parent(): BelongsTo

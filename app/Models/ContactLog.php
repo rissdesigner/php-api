@@ -26,6 +26,7 @@ class ContactLog extends Model
         'score',
         'description',
         'comment',
+        'email_id',
         'created_by',
         'updated_by',
     ];
@@ -101,6 +102,11 @@ class ContactLog extends Model
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class);
+    }
+
+    public function email(): BelongsTo
+    {
+        return $this->belongsTo(Email::class);
     }
 
     public function parent(): BelongsTo

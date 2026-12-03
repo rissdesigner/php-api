@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\DestroyRequest;
+use App\Http\Requests\UserCatalogIndexRequest;
 use App\Http\Requests\UserConfigRequest;
 use App\Http\Requests\UserImageStoreRequest;
 use App\Http\Requests\UserIndexRequest;
@@ -10,9 +11,12 @@ use App\Http\Requests\UserPasswordUpdateRequest;
 use App\Http\Requests\UserPermissionsSyncRequest;
 use App\Http\Requests\UserStoreRequest;
 use App\Http\Requests\UserUpdateRequest;
+use App\Http\Resources\UserCatalogResource;
 use App\Http\Resources\UserDetailResource;
 use App\Http\Resources\UserListResource;
 use App\Models\User;
+use App\Services\EmailHtmlSanitizer;
+use App\Services\EmailSignatureTemplate;
 use App\Services\UserService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +24,23 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class UserController extends Controller
 {
-    public function __construct(private UserService $users) {}
+    public function __construct(
+        private UserService $users,
+        private EmailHtmlSanitizer $html,
+        private EmailSignatureTemplate $signatures,
+    ) {}
+
+    public function catalog(UserCatalogIndexRequest $request): AnonymousResourceCollection
+    {
+        return UserCatalogResource::collection(
+            User::query()
+                ->whereNotNull('email')
+                ->where('email', '!=', '')
+                ->applyFilters($request->filters())
+                ->orderBy('name')
+                ->get(['id', 'name', 'email'])
+        );
+    }
 
     public function index(UserIndexRequest $request): AnonymousResourceCollection
     {
@@ -86,9 +106,25 @@ class UserController extends Controller
 
     public function updateConfig(UserConfigRequest $request, User $user): UserDetailResource
     {
-        $user->update($request->safe()->only(UserConfigRequest::ALLOWED));
+        $attributes = $request->safe()->only(UserConfigRequest::ALLOWED);
+
+        if (array_key_exists('email_signature', $attributes)) {
+            $raw = $attributes['email_signature'];
+            $attributes['email_signature'] = $this->html->cleanOrNull($raw === null ? null : (string) $raw);
+        }
+
+        $user->update($attributes);
 
         return new UserDetailResource($this->loadDetail($user));
+    }
+
+    public function defaultEmailSignature(User $user): JsonResponse
+    {
+        return response()->json([
+            'data' => [
+                'email_signature' => $this->signatures->render($user),
+            ],
+        ]);
     }
 
     public function updatePassword(UserPasswordUpdateRequest $request, User $user): UserDetailResource

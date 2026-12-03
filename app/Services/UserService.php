@@ -9,7 +9,11 @@ use Illuminate\Support\Facades\Storage;
 
 class UserService
 {
-    public function __construct(private AddressService $addresses) {}
+    public function __construct(
+        private AddressService $addresses,
+        private EmailHtmlSanitizer $html,
+        private EmailSignatureTemplate $signatures,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -19,6 +23,7 @@ class UserService
         return DB::transaction(function () use ($data, $actor): User {
             $user = User::query()->create($this->attributes($data, $actor));
             $this->syncAccess($user, $data);
+            $this->fillDefaultSignature($user);
 
             return $user;
         });
@@ -114,6 +119,11 @@ class UserService
         $attributes = ['updated_by' => $actor->id];
         $fields = ['name', 'login', 'role', 'email', 'password', 'job_title', 'notes', 'light_mode', 'language', 'company_id'];
 
+        if (array_key_exists('email_signature', $data)) {
+            $raw = $data['email_signature'];
+            $attributes['email_signature'] = $this->html->cleanOrNull($raw === null ? null : (string) $raw);
+        }
+
         foreach ($fields as $field) {
             if (array_key_exists($field, $data)) {
                 $attributes[$field] = $data[$field];
@@ -125,6 +135,21 @@ class UserService
         }
 
         return $attributes;
+    }
+
+    private function fillDefaultSignature(User $user): void
+    {
+        if ($user->email_signature !== null) {
+            return;
+        }
+
+        $signature = $this->signatures->render($user);
+
+        if ($signature === null) {
+            return;
+        }
+
+        $user->update(['email_signature' => $signature]);
     }
 
     /**

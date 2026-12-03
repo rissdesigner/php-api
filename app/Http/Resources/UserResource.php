@@ -22,6 +22,7 @@ class UserResource extends JsonResource
             'last_login' => $this->last_login,
             'light_mode' => $this->light_mode,
             'notes' => $this->notes,
+            'email_signature' => $this->email_signature,
             'language' => $this->language?->value,
             'image_profile' => $this->image_profile,
             'permissions' => $this->effectivePermissionSlugs(),

@@ -117,6 +117,7 @@ class PermissionCatalogSeeder extends Seeder
             $this->salesGoalsGroup(),
             $this->dashboardGroup(),
             $this->assistantGroup(),
+            $this->emailsGroup(),
         ];
     }
 
@@ -340,6 +341,7 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'catalogs/countries'),
                         $this->route('GET', 'catalogs/states'),
                         $this->route('GET', 'catalogs/contact-businesses'),
+                        ...$this->emailReadRoutes(),
                     ]
                 ),
                 $this->permission(
@@ -503,6 +505,7 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'tags'),
                         $this->route('GET', 'catalogs/currencies'),
                         $this->route('GET', 'catalogs/lost-reasons'),
+                        ...$this->emailReadRoutes(),
                     ]
                 ),
                 $this->permission(
@@ -626,6 +629,7 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'catalogs/currencies'),
                         $this->route('GET', 'catalogs/products'),
                         $this->route('GET', 'catalogs/taxes'),
+                        ...$this->emailReadRoutes(),
                     ]
                 ),
                 $this->permission(
@@ -693,6 +697,17 @@ class PermissionCatalogSeeder extends Seeder
                     7,
                     [$this->route('POST', 'quote/{quote}/clone')]
                 ),
+                $this->permission(
+                    'POST_QUOTE_ID_EMAIL',
+                    'Draft a quote email with AI',
+                    'Redactar correo de cotización con IA',
+                    'Draft a quote email with AI.',
+                    'Redactar un correo de cotización con IA.',
+                    8,
+                    [
+                        $this->route('POST', 'quote/{quote}/email/draft'),
+                    ]
+                ),
             ],
         ];
     }
@@ -724,6 +739,7 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'catalogs/currencies'),
                         $this->route('GET', 'catalogs/products'),
                         $this->route('GET', 'catalogs/taxes'),
+                        ...$this->emailReadRoutes(),
                     ]
                 ),
                 $this->permission(
@@ -766,6 +782,17 @@ class PermissionCatalogSeeder extends Seeder
                     4,
                     [$this->route('DELETE', 'invoice/{invoice}')]
                 ),
+                $this->permission(
+                    'POST_INVOICE_ID_EMAIL',
+                    'Draft an invoice email with AI',
+                    'Redactar correo de factura con IA',
+                    'Draft an invoice email with AI.',
+                    'Redactar un correo de factura con IA.',
+                    5,
+                    [
+                        $this->route('POST', 'invoice/{invoice}/email/draft'),
+                    ]
+                ),
             ],
         ];
     }
@@ -794,6 +821,7 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'payment-methods'),
                         $this->route('GET', 'statuses/{statusType}'),
                         $this->route('GET', 'catalogs/currencies'),
+                        ...$this->emailReadRoutes(),
                     ]
                 ),
                 $this->permission(
@@ -861,6 +889,7 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'event-timer/active'),
                         $this->route('GET', 'event-types'),
                         $this->route('GET', 'statuses/{statusType}'),
+                        ...$this->emailReadRoutes(),
                     ]
                 ),
                 $this->permission(
@@ -969,6 +998,7 @@ class PermissionCatalogSeeder extends Seeder
                     4,
                     [
                         $this->route('PUT', 'user/{user}'),
+                        $this->route('GET', 'user/{user}/email-signature/default'),
                         $this->route('POST', 'user/{user}/image'),
                         $this->route('DELETE', 'user/{user}/image'),
                         $this->route('GET', 'catalogs/countries'),
@@ -1001,7 +1031,10 @@ class PermissionCatalogSeeder extends Seeder
                     'Change another user preferences. Own preferences do not require this permission.',
                     'Cambiar las preferencias de otro usuario. Las propias no requieren este permiso.',
                     7,
-                    [$this->route('POST', 'user/{user}/config', skipIfSelf: true)]
+                    [
+                        $this->route('POST', 'user/{user}/config', skipIfSelf: true),
+                        $this->route('GET', 'user/{user}/email-signature/default', skipIfSelf: true),
+                    ]
                 ),
             ],
             'children' => [$this->userLogsGroup()],
@@ -1308,6 +1341,47 @@ class PermissionCatalogSeeder extends Seeder
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function emailsGroup(): array
+    {
+        return [
+            'slug' => 'emails',
+            'name' => 'Emails',
+            'name_es' => 'Correos',
+            'sort_order' => 13,
+            'permissions' => [
+                $this->permission(
+                    'GET_EMAILS',
+                    'View emails',
+                    'Ver correos',
+                    'View the emails list, email detail and attachments.',
+                    'Ver el listado, el detalle y los adjuntos de correos.',
+                    1,
+                    [
+                        $this->route('GET', 'emails'),
+                        ...$this->emailReadRoutes(),
+                    ]
+                ),
+                $this->permission(
+                    'POST_EMAIL',
+                    'Send email',
+                    'Enviar correo',
+                    'Send an email, draft one, look up users for BCC and follow the delivery of sent emails.',
+                    'Enviar un correo, redactar un borrador, consultar usuarios para BCC y seguir la entrega de los correos enviados.',
+                    2,
+                    [
+                        $this->route('POST', 'email'),
+                        $this->route('POST', 'email/draft'),
+                        $this->route('GET', 'catalogs/users'),
+                        $this->route('GET', 'catalogs/emails'),
+                    ]
+                ),
+            ],
+        ];
+    }
+
+    /**
      * @param  list<array{method: string, uri: string, skip_if_self: bool}>  $routes
      * @return array<string, mixed>
      */
@@ -1328,6 +1402,19 @@ class PermissionCatalogSeeder extends Seeder
             'description_es' => $descriptionEs,
             'sort_order' => $sortOrder,
             'routes' => $routes,
+        ];
+    }
+
+    /**
+     * Detail of a linked document can open the email and its attachments. Visibility still applies.
+     *
+     * @return list<array{method: string, uri: string, skip_if_self: bool}>
+     */
+    private function emailReadRoutes(): array
+    {
+        return [
+            $this->route('GET', 'email/{email}'),
+            $this->route('GET', 'email/{email}/attachment/{attachment}'),
         ];
     }
 

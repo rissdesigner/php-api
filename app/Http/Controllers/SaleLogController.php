@@ -38,6 +38,7 @@ class SaleLogController extends Controller
                 ->with([
                     'createdBy:id,name,login',
                     'updatedBy:id,name,login',
+                    'email:id,subject,to,bcc,status',
                     'reactions' => fn ($query) => $query->where('user_id', $actor->id),
                 ])
                 ->withCount([
@@ -182,6 +183,7 @@ class SaleLogController extends Controller
         return $log->load([
             'createdBy:id,name,login',
             'updatedBy:id,name,login',
+            'email:id,subject,to,bcc,status',
             'attachments',
             'reactions.user:id,name,login',
         ])->loadCount([

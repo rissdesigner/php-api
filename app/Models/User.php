@@ -36,6 +36,7 @@ class User extends Authenticatable
         'company_id',
         'light_mode',
         'notes',
+        'email_signature',
         'language',
         'job_title',
         'image_profile',

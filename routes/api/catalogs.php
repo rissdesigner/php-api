@@ -5,10 +5,12 @@ use App\Http\Controllers\ContactBusinessController;
 use App\Http\Controllers\ContactOriginController;
 use App\Http\Controllers\CountryController;
 use App\Http\Controllers\CurrencyController;
+use App\Http\Controllers\EmailController;
 use App\Http\Controllers\LostReasonController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\StateController;
 use App\Http\Controllers\TaxController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('catalogs')->group(function () {
@@ -21,6 +23,8 @@ Route::prefix('catalogs')->group(function () {
     Route::get('/taxes', [TaxController::class, 'catalog']);
     Route::get('/lost-reasons', [LostReasonController::class, 'catalog']);
     Route::get('/companies', [CompanyController::class, 'catalog']);
+    Route::get('/users', [UserController::class, 'catalog']);
+    Route::get('/emails', [EmailController::class, 'catalog']);
 });
 
 Route::get('/currencies', [CurrencyController::class, 'index']);

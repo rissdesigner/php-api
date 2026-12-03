@@ -39,12 +39,13 @@ class SaleLogService
         });
     }
 
-    public function record(int $saleId, string $name, User $actor, ?string $description = null): SaleLog
+    public function record(int $saleId, string $name, User $actor, ?string $description = null, ?int $emailId = null): SaleLog
     {
         return SaleLog::query()->create([
             'sale_id' => $saleId,
             'name' => $name,
             'description' => $description,
+            'email_id' => $emailId,
             'type' => LogVisibility::Public,
             'priority' => LogPriority::Medium,
             'created_by' => $actor->id,

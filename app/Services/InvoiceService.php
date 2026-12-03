@@ -168,6 +168,21 @@ class InvoiceService
         });
     }
 
+    /**
+     * Moves an invoice that comes before Issued in the status order to Issued. Skipped rather than rejected when
+     * a payment locks the status, because it runs once the email has already gone out.
+     */
+    public function markIssued(Invoice $invoice, User $actor): void
+    {
+        $issued = Status::query()->where('code', 'INV_ISSUED')->first();
+
+        if ($issued === null || ! $invoice->canChangeStatus() || ($invoice->status?->order ?? 0) >= $issued->order) {
+            return;
+        }
+
+        $this->updateStatus($invoice, $issued->id, $actor);
+    }
+
     public function destroy(Invoice $invoice, User $actor, string $reason): void
     {
         if ($invoice->status?->status === StatusLifecycle::Freeze) {

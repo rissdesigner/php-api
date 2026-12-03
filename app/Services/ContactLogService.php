@@ -38,12 +38,13 @@ class ContactLogService
         });
     }
 
-    public function record(Contact $contact, string $name, User $actor, ?string $description = null): ContactLog
+    public function record(Contact $contact, string $name, User $actor, ?string $description = null, ?int $emailId = null): ContactLog
     {
         return ContactLog::query()->create([
             'contact_id' => $contact->id,
             'name' => $name,
             'description' => $description,
+            'email_id' => $emailId,
             'type' => LogVisibility::Public,
             'priority' => LogPriority::Medium,
             'created_by' => $actor->id,

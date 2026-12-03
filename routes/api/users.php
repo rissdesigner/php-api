@@ -14,6 +14,7 @@ Route::post('/user/{user}/image', [UserController::class, 'storeImage']);
 Route::delete('/user/{user}/image', [UserController::class, 'destroyImage']);
 Route::put('/user/{user}/password', [UserController::class, 'updatePassword']);
 Route::post('/user/{user}/config', [UserController::class, 'updateConfig']);
+Route::get('/user/{user}/email-signature/default', [UserController::class, 'defaultEmailSignature']);
 Route::post('/user/{user}/permissions', [UserController::class, 'syncPermissions']);
 Route::get('/user/{user}/logs', [UserLogController::class, 'index']);
 Route::post('/user/{user}/log', [UserLogController::class, 'store']);

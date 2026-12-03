@@ -1,4 +1,5 @@
 {
+    "Phone": "Teléfono",
     "Logged out.": "Sesión cerrada.",
     "Logged out from all devices.": "Sesión cerrada en todos los dispositivos.",
     "Email is not verified.": "El correo no está verificado.",
@@ -127,5 +128,19 @@
     "The record cannot be deleted because it is frozen.": "El registro no se puede eliminar porque está congelado.",
     "The freeze status only applies to quotes and invoices.": "El estatus congelado solo aplica a cotizaciones y facturas.",
     "The record cannot be modified in its current status.": "El registro no se puede modificar en su estatus actual.",
-    "The record cannot be modified or deleted because it has related documents.": "El registro no se puede modificar ni eliminar porque tiene documentos relacionados."
+    "The record cannot be modified or deleted because it has related documents.": "El registro no se puede modificar ni eliminar porque tiene documentos relacionados.",
+    "The message body is empty.": "El cuerpo del mensaje está vacío.",
+    "The attachment could not be read.": "No se pudo leer el adjunto.",
+    "The number of recipients must not exceed :max.": "El número de destinatarios no puede ser mayor a :max.",
+    "The total size of the attachments must not exceed :max MB.": "El tamaño total de los adjuntos no puede ser mayor a :max MB.",
+    "The total size of the attachments, including the document PDF, must not exceed :max MB.": "El tamaño total de los adjuntos, incluido el PDF del documento, no puede ser mayor a :max MB.",
+    "The total size of the attachments and the images in the message must not exceed :max MB.": "El tamaño total de los adjuntos y las imágenes del mensaje no puede ser mayor a :max MB.",
+    "The total size of the attachments, the images in the message and the document PDF must not exceed :max MB.": "El tamaño total de los adjuntos, las imágenes del mensaje y el PDF del documento no puede ser mayor a :max MB.",
+    "Each image in the message must not exceed :max MB.": "Cada imagen del mensaje no puede ser mayor a :max MB.",
+    "This attachment type is not allowed.": "Este tipo de adjunto no está permitido.",
+    "The selected document does not exist.": "El documento seleccionado no existe.",
+    "Payment": "Pago",
+    "Email: :subject": "Correo: :subject",
+    "To: :to": "Para: :to",
+    "BCC: :bcc": "BCC: :bcc"
 }

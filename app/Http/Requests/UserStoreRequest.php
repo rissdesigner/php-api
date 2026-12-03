@@ -32,6 +32,7 @@ class UserStoreRequest extends FormRequest
             'password' => ['required', 'string', 'min:8'],
             'job_title' => ['sometimes', 'nullable', 'string', 'max:100'],
             'notes' => ['sometimes', 'nullable', 'string'],
+            'email_signature' => ['sometimes', 'nullable', 'string', 'max:20000'],
             'light_mode' => ['sometimes', 'boolean'],
             'language' => ['sometimes', Rule::enum(Language::class)],
             'company_id' => ['sometimes', 'nullable', 'integer', Rule::exists(Company::class, 'id')->whereNull('deleted_at')],

@@ -154,6 +154,21 @@ class QuoteService
         });
     }
 
+    /**
+     * Moves a quote that comes before Sent in the status order to Sent. Skipped rather than rejected when an
+     * invoice locks the status, because it runs once the email has already gone out.
+     */
+    public function markSent(Quote $quote, User $actor): void
+    {
+        $sent = Status::query()->where('code', 'QT_SENT')->first();
+
+        if ($sent === null || ! $quote->canChangeStatus() || ($quote->status?->order ?? 0) >= $sent->order) {
+            return;
+        }
+
+        $this->updateStatus($quote, $sent->id, $actor);
+    }
+
     public function destroy(Quote $quote, User $actor, string $reason): void
     {
         if ($quote->status?->status === StatusLifecycle::Freeze) {
