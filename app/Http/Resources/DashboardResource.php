@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Wraps the arrays built by DashboardService; each of its methods documents the shape.
+ * Wraps the arrays built by DashboardService and the report services; each of their methods documents the shape.
  */
 class DashboardResource extends JsonResource
 {

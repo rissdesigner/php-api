@@ -118,6 +118,7 @@ class PermissionCatalogSeeder extends Seeder
             $this->dashboardGroup(),
             $this->assistantGroup(),
             $this->emailsGroup(),
+            $this->reportsGroup(),
         ];
     }
 
@@ -1375,6 +1376,53 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('POST', 'email/draft'),
                         $this->route('GET', 'catalogs/users'),
                         $this->route('GET', 'catalogs/emails'),
+                    ]
+                ),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function reportsGroup(): array
+    {
+        return [
+            'slug' => 'reports',
+            'name' => 'Reports',
+            'name_es' => 'Reportes',
+            'sort_order' => 14,
+            'permissions' => [
+                $this->permission(
+                    'GET_REPORT_OPPORTUNITY_FOLLOW_UP',
+                    'Opportunity follow-up report',
+                    'Reporte de seguimiento de oportunidades',
+                    'View the opportunities with activity in a period, with their amount, payments, invoice, quotes and events.',
+                    'Consultar las oportunidades con actividad en un periodo, con su monto, pagos, factura, cotizaciones y eventos.',
+                    1,
+                    [
+                        $this->route('GET', 'reports/opportunity-follow-up'),
+                        $this->route('GET', 'reports/opportunity-follow-up/summary'),
+                        $this->route('GET', 'reports/opportunity-follow-up/{opportunity}'),
+                        $this->route('GET', 'statuses/{statusType}'),
+                        $this->route('GET', 'catalogs/currencies'),
+                    ]
+                ),
+                $this->permission(
+                    'GET_REPORT_SALES',
+                    'Sales of the period report',
+                    'Reporte de ventas del periodo',
+                    'View the invoices and payments of a period, with what was sold and collected per seller.',
+                    'Consultar las facturas y los pagos de un periodo, con lo vendido y lo cobrado por vendedor.',
+                    2,
+                    [
+                        $this->route('GET', 'reports/sales/summary'),
+                        $this->route('GET', 'reports/sales/invoices'),
+                        $this->route('GET', 'reports/sales/invoices/{invoice}/payments'),
+                        $this->route('GET', 'reports/sales/payments'),
+                        $this->route('GET', 'statuses/{statusType}'),
+                        $this->route('GET', 'catalogs/currencies'),
+                        $this->route('GET', 'payment-methods'),
                     ]
                 ),
             ],

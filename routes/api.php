@@ -24,5 +24,6 @@ Route::middleware(['auth:sanctum', 'permission'])->group(function () {
     require __DIR__.'/api/tags.php';
     require __DIR__.'/api/sales_goals.php';
     require __DIR__.'/api/dashboard.php';
+    require __DIR__.'/api/reports.php';
     require __DIR__.'/api/assistant.php';
 });

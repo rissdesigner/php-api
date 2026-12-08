@@ -2,13 +2,15 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesReportPeriod;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 class DashboardRequest extends FormRequest
 {
+    use ValidatesReportPeriod;
+
     public function authorize(): bool
     {
         return true;
@@ -20,20 +22,9 @@ class DashboardRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'date_from' => ['required', 'date_format:Y-m-d'],
-            'date_to' => ['required', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+            ...$this->periodRules(),
             'user_id' => ['nullable', 'integer', Rule::exists(User::class, 'id')],
         ];
-    }
-
-    public function dateFrom(): Carbon
-    {
-        return Carbon::createFromFormat('Y-m-d', $this->validated('date_from'))->startOfDay();
-    }
-
-    public function dateTo(): Carbon
-    {
-        return Carbon::createFromFormat('Y-m-d', $this->validated('date_to'))->endOfDay();
     }
 
     /**
