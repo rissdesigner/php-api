@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\Reports\Concerns\BuildsReportQueries;
 use App\Services\SellerRevenue;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,12 +19,13 @@ use Illuminate\Support\Facades\DB;
 /**
  * Sales of a period: the invoices dated in it and the payments dated in it, whatever their status.
  * Paid and balance of an invoice are as of the end of the period (applied payments dated up to date_to).
- * Totals are in MXN with each document's exchange rate and follow SellerRevenue, like the dashboard.
+ * Totals are in MXN with each document's exchange rate and follow SellerRevenue, like the dashboard, except
+ * that they leave drafts out: the lists still show draft invoices and payments, the counts and cards do not.
  * Admins see every record; other users only the ones of their own sales.
  */
 class SalesReport
 {
-    use AppliesListFilters;
+    use AppliesListFilters, BuildsReportQueries;
 
     /**
      * Sort keys of GET /reports/sales/invoices. Besides INVOICE_FILTERS, they are also its filter keys.
@@ -82,11 +84,7 @@ class SalesReport
         int $perPage,
         int $page,
     ): LengthAwarePaginator {
-        $query = Invoice::query()
-            ->fromSub($this->invoiceRows($user, $from, $to), 'invoices')
-            ->select('invoices.*')
-            ->withLockFlags()
-            ->with(['sale:id,slug,user_id', 'sale.user:id,name,login', 'contact:id,name', 'quote:id,slug', 'createdBy:id,name,login', 'status', 'currency']);
+        $query = $this->invoiceList($user, $from, $to);
 
         $query->applyFilters(array_intersect_key($filters, array_flip(self::INVOICE_FILTERS)));
 
@@ -99,7 +97,7 @@ class SalesReport
             };
         }
 
-        $this->applySort($query, 'invoices', self::INVOICE_SORTS, $sort, $direction, 'invoice_date');
+        $this->sortNullsLast($query, 'invoices', in_array($sort, self::INVOICE_SORTS, true) ? $sort : 'invoice_date', $direction);
 
         return $query->paginate($perPage, ['*'], 'page', $page);
     }
@@ -117,13 +115,7 @@ class SalesReport
         int $perPage,
         int $page,
     ): LengthAwarePaginator {
-        $query = Payment::query()
-            ->fromSub($this->paymentRows($user, $from, $to), 'payments')
-            ->with([
-                ...self::PAYMENT_RELATIONS,
-                'invoice' => fn ($invoice) => $invoice->select('invoices.*')->addSelect(['paid_base' => $this->paidUpTo($to)]),
-                'invoice.currency',
-            ]);
+        $query = $this->paymentList($user, $from, $to);
 
         $query->applyFilters(array_intersect_key($filters, array_flip(self::PAYMENT_FILTERS)));
 
@@ -138,14 +130,14 @@ class SalesReport
             };
         }
 
-        $this->applySort($query, 'payments', self::PAYMENT_SORTS, $sort, $direction, 'payment_date');
+        $this->sortNullsLast($query, 'payments', in_array($sort, self::PAYMENT_SORTS, true) ? $sort : 'payment_date', $direction);
 
         return $query->paginate($perPage, ['*'], 'page', $page);
     }
 
     /**
-     * Cards and chart of the report in MXN. Sold and collected-of-the-sales leave cancelled invoices out;
-     * collected-in-the-period adds the applied payments of the payments table.
+     * Cards and chart of the report in MXN, drafts left out. Sold and collected-of-the-sales also leave
+     * cancelled invoices out; collected-in-the-period adds the applied payments of the payments table.
      *
      * @return array<string, mixed>
      */
@@ -153,12 +145,14 @@ class SalesReport
     {
         $invoices = DB::query()
             ->fromSub($this->invoiceRows($user, $from, $to), 'report')
+            ->whereRaw('NOT is_draft')
             ->selectRaw('COUNT(*) AS invoices, COUNT(DISTINCT quote_id) AS quotes')
             ->selectRaw('SUM(invoiced_mxn) FILTER (WHERE NOT is_cancelled) AS invoiced')
             ->selectRaw('SUM(paid_base) FILTER (WHERE NOT is_cancelled) AS paid')
             ->first();
         $payments = DB::query()
             ->fromSub($this->paymentRows($user, $from, $to), 'report')
+            ->whereRaw('NOT is_draft')
             ->selectRaw('COUNT(*) AS payments')
             ->selectRaw('SUM(amount_base) FILTER (WHERE is_applied) AS collected')
             ->first();
@@ -211,7 +205,7 @@ class SalesReport
     {
         $totals = DB::query()
             ->fromSub($this->invoiceRows($user, $from, $to), 'report')
-            ->whereRaw('NOT is_cancelled')
+            ->whereRaw('NOT is_cancelled AND NOT is_draft')
             ->groupBy('user_id')
             ->selectRaw('user_id, SUM(invoiced_mxn) AS invoiced, SUM(paid_base) AS paid')
             ->orderByDesc('invoiced')
@@ -231,15 +225,54 @@ class SalesReport
     }
 
     /**
-     * Invoices dated in the period, any status, with their paid amount and balance as of the end of the period.
-     * `paid_base` is in MXN, so Invoice::paidAmount() returns the same paid amount in the invoice's currency.
+     * The invoices of the period as models with the relations of SalesReportInvoiceResource; the report
+     * columns (paid_amount, balance, is_cancelled…) are plain columns of `invoices`. See invoiceRows().
      *
      * @return Builder<Invoice>
      */
-    private function invoiceRows(User $user, Carbon $from, Carbon $to): Builder
+    public function invoiceList(User $user, Carbon $from, Carbon $to, ?Carbon $paidAsOf = null): Builder
     {
-        $paid = DB::query()->selectSub($this->paidUpTo($to), 'paid_base');
-        $payments = Payment::query()->selectRaw('COUNT(*)')->whereColumn('payments.invoice_id', 'invoices.id');
+        return Invoice::query()
+            ->fromSub($this->invoiceRows($user, $from, $to, $paidAsOf), 'invoices')
+            ->select('invoices.*')
+            ->withLockFlags()
+            ->with(['sale:id,slug,user_id', 'sale.user:id,name,login', 'contact:id,name', 'quote:id,slug', 'createdBy:id,name,login', 'status', 'currency']);
+    }
+
+    /**
+     * The payments of the period as models with the relations of SalesReportPaymentResource; the report
+     * columns (user_id, amount_mxn…) are plain columns of `payments`.
+     *
+     * @return Builder<Payment>
+     */
+    public function paymentList(User $user, Carbon $from, Carbon $to): Builder
+    {
+        return Payment::query()
+            ->fromSub($this->paymentRows($user, $from, $to), 'payments')
+            ->with([
+                ...self::PAYMENT_RELATIONS,
+                'invoice' => fn ($invoice) => $invoice->select('invoices.*')->addSelect(['paid_base' => $this->paidUpTo($to)]),
+                'invoice.currency',
+            ]);
+    }
+
+    /**
+     * Invoices dated in the period, any status, with their paid amount and balance as of $paidAsOf (the end
+     * of the period by default) and the count of their payments that are not drafts.
+     * `paid_base` is in MXN, so Invoice::paidAmount() returns the same paid amount in the invoice's currency.
+     * The accounts receivable report groups the pending ones by customer; the sellers report, by seller.
+     *
+     * @return Builder<Invoice>
+     */
+    public function invoiceRows(User $user, Carbon $from, Carbon $to, ?Carbon $paidAsOf = null): Builder
+    {
+        [$draftPayment, $draftPaymentBindings] = $this->draftCondition('payments');
+        [$draftInvoice, $draftInvoiceBindings] = $this->draftCondition('invoices');
+        $paid = DB::query()->selectSub($this->paidUpTo($paidAsOf ?? $to), 'paid_base');
+        $payments = Payment::query()
+            ->selectRaw('COUNT(*)')
+            ->whereColumn('payments.invoice_id', 'invoices.id')
+            ->whereRaw("NOT {$draftPayment}", $draftPaymentBindings);
         $cancelled = Status::query()->select('id')->where('code', 'INV_CANCELLED');
         $isCancelled = "invoices.status_id IN ({$cancelled->toSql()})";
         $paidAmount = 'ROUND(paid.paid_base / NULLIF(invoices.exchange_rate, 0), 2)';
@@ -253,16 +286,19 @@ class SalesReport
             ->selectRaw("{$paidAmount} AS paid_amount")
             ->selectRaw("ROUND(CASE WHEN {$isCancelled} THEN 0 ELSE invoices.total - {$paidAmount} END, 2) AS balance", $cancelled->getBindings())
             ->selectRaw("{$isCancelled} AS is_cancelled", $cancelled->getBindings())
+            ->selectRaw("{$draftInvoice} AS is_draft", $draftInvoiceBindings)
             ->selectSub($payments, 'payments_count');
     }
 
     /**
-     * Payments dated in the period, any status, with their seller and amount in MXN.
+     * Payments dated in the period, any status, with their seller and amount in MXN. The sellers report
+     * counts the ones that are not drafts and adds up the applied ones by seller.
      *
      * @return Builder<Payment>
      */
-    private function paymentRows(User $user, Carbon $from, Carbon $to): Builder
+    public function paymentRows(User $user, Carbon $from, Carbon $to): Builder
     {
+        [$draft, $draftBindings] = $this->draftCondition('payments');
         $applied = Status::query()->select('id')->where('code', 'PAY_APPLIED');
         $sellerId = $this->sellerId($user);
 
@@ -275,12 +311,13 @@ class SalesReport
             ->selectRaw('sales.user_id AS user_id')
             ->selectRaw(SellerRevenue::PAID_MXN.' AS amount_base')
             ->selectRaw('ROUND('.SellerRevenue::PAID_MXN.', 2) AS amount_mxn')
-            ->selectRaw("payments.status_id IN ({$applied->toSql()}) AS is_applied", $applied->getBindings());
+            ->selectRaw("payments.status_id IN ({$applied->toSql()}) AS is_applied", $applied->getBindings())
+            ->selectRaw("{$draft} AS is_draft", $draftBindings);
     }
 
     /**
-     * Applied payments of the outer invoice in MXN dated up to the end of the period, so its paid amount and
-     * balance are the same in the invoices and in the payments of the report.
+     * Applied payments of the outer invoice in MXN dated up to $to, so its paid amount and balance are the
+     * same in the invoices and in the payments of the report.
      *
      * @return Builder<Payment>
      */
@@ -295,23 +332,5 @@ class SalesReport
     private function sellerId(User $user): ?int
     {
         return $user->isAdmin() ? null : $user->id;
-    }
-
-    /**
-     * @param  Builder<*>  $query
-     * @param  list<string>  $sortable
-     */
-    private function applySort(Builder $query, string $table, array $sortable, string $sort, string $direction, string $default): void
-    {
-        $column = in_array($sort, $sortable, true) ? $sort : $default;
-        $direction = $direction === 'asc' ? 'ASC' : 'DESC';
-
-        $query->orderByRaw($query->getQuery()->getGrammar()->wrap("{$table}.{$column}")." {$direction} NULLS LAST")
-            ->orderByDesc("{$table}.id");
-    }
-
-    private function decimal(mixed $value): string
-    {
-        return number_format(round((float) $value, 2), 2, '.', '');
     }
 }

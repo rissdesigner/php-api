@@ -71,6 +71,16 @@ class User extends Authenticatable
     }
 
     /**
+     * Relations UserListResource reads, as in GET /users.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeWithListData(Builder $query): void
+    {
+        $query->with(['address.country', 'address.state', 'company:id,name']);
+    }
+
+    /**
      * @param  Builder<User>  $query
      * @param  array<string, mixed>  $filters
      */

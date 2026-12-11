@@ -92,7 +92,25 @@ class OpportunityFollowUpReportTest extends TestCase
         $row = $this->rows()[$opportunity->id];
 
         $this->assertSame(['1000.00', '300.00', '700.00'], [$row['amount'], $row['paid_amount'], $row['balance']]);
-        $this->assertSame(2, $row['payments_count']);
+        $this->assertSame(1, $row['payments_count']);
+    }
+
+    public function test_drafts_are_listed_but_left_out_of_the_amount_and_the_cards(): void
+    {
+        $prospect = $this->opportunity('2026-10-02 10:00:00', 'OPP_PROSPECTING');
+        $drafted = $this->opportunity('2026-10-02 10:00:00');
+        $this->quote($drafted, 'QT_ACCEPTED', '500.00', '2026-10-03 10:00:00');
+        $this->invoice($drafted, 'INV_DRAFT', '900.00', '2026-10-04 10:00:00');
+
+        $rows = $this->rows();
+
+        $this->assertArrayHasKey($prospect->id, $rows);
+        $this->assertSame(['quote', '500.00', 'MXN'], $this->amountOf($rows[$drafted->id]));
+        $this->assertNull($rows[$drafted->id]['invoice_id']);
+        $this->report('/summary')
+            ->assertOk()
+            ->assertJsonPath('data.opportunities', 1)
+            ->assertJsonPath('data.amount', '500.00');
     }
 
     public function test_a_usd_invoice_keeps_its_currency_and_the_summary_adds_it_in_mxn(): void
@@ -140,7 +158,8 @@ class OpportunityFollowUpReportTest extends TestCase
 
         $row = $this->rows()[$opportunity->id];
 
-        $this->assertSame([2, 0, 3], [$row['quotes_count'], $row['payments_count'], $row['events_count']]);
+        // The draft quote and the pending event are activity and a follow-up, but not counted.
+        $this->assertSame([1, 0, 2], [$row['quotes_count'], $row['payments_count'], $row['events_count']]);
         $this->assertSame('2026-10-20', substr($row['next_event_at'], 0, 10));
         $this->assertSame('2026-10-10', substr($row['last_activity_at'], 0, 10));
         $this->assertSame(5, $row['idle_days']);

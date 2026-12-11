@@ -1425,6 +1425,34 @@ class PermissionCatalogSeeder extends Seeder
                         $this->route('GET', 'payment-methods'),
                     ]
                 ),
+                $this->permission(
+                    'GET_REPORT_ACCOUNTS_RECEIVABLE',
+                    'Accounts receivable report',
+                    'Reporte de cuentas por cobrar',
+                    'View the customers with unpaid invoices of a period, with what they owe and what is overdue.',
+                    'Consultar los clientes con facturas sin pagar de un periodo, con lo que deben y lo vencido.',
+                    3,
+                    [
+                        $this->route('GET', 'reports/accounts-receivable'),
+                        $this->route('GET', 'reports/accounts-receivable/summary'),
+                        $this->route('GET', 'reports/accounts-receivable/{contact}'),
+                    ]
+                ),
+                $this->permission(
+                    'GET_REPORT_SELLERS',
+                    'Sellers report',
+                    'Reporte de vendedores',
+                    'View what each seller generated in a period: opportunities, events, quotes, invoices and payments, with what they sold and collected.',
+                    'Consultar lo que generó cada vendedor en un periodo: oportunidades, eventos, cotizaciones, facturas y pagos, con lo vendido y lo cobrado.',
+                    4,
+                    [
+                        $this->route('GET', 'reports/sellers'),
+                        $this->route('GET', 'reports/sellers/summary'),
+                        $this->route('GET', 'reports/sellers/{user}/{records}'),
+                        $this->route('GET', 'users/logins'),
+                        $this->route('GET', 'catalogs/companies'),
+                    ]
+                ),
             ],
         ];
     }

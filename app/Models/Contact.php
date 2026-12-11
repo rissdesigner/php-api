@@ -475,6 +475,35 @@ class Contact extends Model
         ]);
     }
 
+    /**
+     * Relations, counts and lock flags of ContactListResource.
+     *
+     * @param  Builder<Contact>  $query
+     */
+    public function scopeWithListData(Builder $query): void
+    {
+        $query->with([
+            'user:id,name,login',
+            'companyContact:id,name',
+            'business',
+            'status',
+            'mainPhone.country',
+            'mainAddress.country',
+            'mainAddress.state',
+            'primaryContact' => fn ($primary) => $primary->select('contacts.id', 'contacts.name', 'contacts.company_contact_id'),
+        ])
+            ->withCount([
+                'addresses',
+                'phones',
+                'contacts',
+                'events as pending_events_count' => fn (Builder $events) => $events->whereHas(
+                    'status',
+                    fn (Builder $status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active)
+                ),
+            ])
+            ->withLockFlags();
+    }
+
     private static function inProgress(): Closure
     {
         return fn (Builder $status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active, StatusLifecycle::Freeze);

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\StatusLifecycle;
 use App\Http\Requests\ContactImageStoreRequest;
 use App\Http\Requests\ContactIndexRequest;
 use App\Http\Requests\ContactStatusUpdateRequest;
@@ -110,26 +109,7 @@ class ContactController extends Controller
     {
         $query = Contact::query()
             ->visibleTo($request->user())
-            ->with([
-                'user:id,name,login',
-                'companyContact:id,name',
-                'business',
-                'status',
-                'mainPhone.country',
-                'mainAddress.country',
-                'mainAddress.state',
-                'primaryContact' => fn ($query) => $query->select('contacts.id', 'contacts.name', 'contacts.company_contact_id'),
-            ])
-            ->withCount([
-                'addresses',
-                'phones',
-                'contacts',
-                'events as pending_events_count' => fn ($events) => $events->whereHas(
-                    'status',
-                    fn ($status) => $status->lifecycle(StatusLifecycle::Draft, StatusLifecycle::Active)
-                ),
-            ])
-            ->withLockFlags();
+            ->withListData();
 
         if ($clientsOnly) {
             $query->whereNotNull('client_at');

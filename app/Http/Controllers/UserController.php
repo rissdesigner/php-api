@@ -45,7 +45,7 @@ class UserController extends Controller
     public function index(UserIndexRequest $request): AnonymousResourceCollection
     {
         $users = User::query()
-            ->with(['address.country', 'address.state', 'company:id,name'])
+            ->withListData()
             ->applyFilters($request->filters())
             ->applySort($request->sortColumn(), $request->sortDirection())
             ->paginate($request->perPage(), ['*'], 'page', $request->page());

@@ -13,6 +13,7 @@ use App\Models\Payment;
 use App\Models\Quote;
 use App\Models\Status;
 use App\Models\User;
+use App\Services\Reports\Concerns\BuildsReportQueries;
 use App\Services\SellerRevenue;
 use Closure;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -24,12 +25,14 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Opportunities with activity in a period (created, or a quote, invoice, payment or event of theirs created
- * in it) and the money of their sale. Amount comes from the invoices that are not cancelled, else from the
- * latest accepted quote, else from the opportunity, in that document's currency.
+ * in it) and the money of their sale. Amount comes from the invoices that are neither cancelled nor drafts,
+ * else from the latest accepted quote, else from the opportunity, in that document's currency.
+ * Drafts are left out of the counts and totals: draft quotes, payments and events of the counts of a row,
+ * and prospecting opportunities of the cards. The list and the detail still show them.
  */
 class OpportunityFollowUpReport
 {
-    use AppliesListFilters;
+    use AppliesListFilters, BuildsReportQueries;
 
     /**
      * Sort keys => column of the report row. They are also the filter keys.
@@ -105,6 +108,7 @@ class OpportunityFollowUpReport
 
     /**
      * Totals of the period in MXN: documents with their own exchange rate, opportunities with the current one.
+     * Draft (prospecting) opportunities are listed but left out of the totals.
      *
      * @return array{opportunities: int, amount: string, paid_amount: string, balance: string, currency: string}
      */
@@ -112,6 +116,7 @@ class OpportunityFollowUpReport
     {
         $totals = $this->withoutJit(fn () => DB::query()
             ->fromSub($this->rows($user, $from, $to), 'report')
+            ->whereRaw("status_lifecycle IS DISTINCT FROM '".StatusLifecycle::Draft->value."'")
             ->selectRaw('COUNT(*) AS opportunities, SUM(amount_mxn) AS amount, SUM(paid_mxn) AS paid_amount, SUM(balance_mxn) AS balance')
             ->first());
 
@@ -138,7 +143,7 @@ class OpportunityFollowUpReport
             'quotes' => Quote::query()
                 ->tap($sale)
                 ->withLockFlags()
-                ->with(['sale:id,slug,user_id', 'contact:id,name', 'parentQuote:id,slug', 'status', 'currency', 'createdBy:id,name,login'])
+                ->with(self::QUOTE_RELATIONS)
                 ->orderByDesc('id')
                 ->get(),
             'payments' => Payment::query()
@@ -158,7 +163,7 @@ class OpportunityFollowUpReport
                 ->get(),
             'events' => Event::query()
                 ->where('opportunity_id', $opportunity->id)
-                ->with(['contact:id,name', 'user:id,name,login', 'sale:id,slug,user_id', 'sale.user:id,name,login', 'eventType', 'status'])
+                ->with(self::EVENT_RELATIONS)
                 ->orderByDesc('start_at')
                 ->orderByDesc('id')
                 ->get(),
@@ -287,12 +292,16 @@ class OpportunityFollowUpReport
     }
 
     /**
+     * Count of the records that are not drafts and the last time one was created, drafts included: creating
+     * a draft is still activity.
+     *
      * @return Builder<*>
      */
     private function activity(string $table): Builder
     {
+        [$draft, $bindings] = $this->draftCondition($table);
         $query = $this->relatedTo($table)
-            ->selectRaw("COUNT(*) AS records, MAX({$table}.created_at) AS last_created_at");
+            ->selectRaw("COUNT(*) FILTER (WHERE NOT {$draft}) AS records, MAX({$table}.created_at) AS last_created_at", $bindings);
 
         if ($table !== 'events') {
             return $query;
@@ -308,12 +317,14 @@ class OpportunityFollowUpReport
     }
 
     /**
+     * Invoices that make the amount: neither cancelled nor drafts.
+     *
      * @return Builder<Invoice>
      */
     private function liveInvoices(): Builder
     {
         return $this->relatedTo('invoices')
-            ->whereNotIn('invoices.status_id', $this->statusIds(StatusType::Invoice, StatusLifecycle::Cancel));
+            ->whereNotIn('invoices.status_id', $this->statusIds(StatusType::Invoice, StatusLifecycle::Cancel, StatusLifecycle::Draft));
     }
 
     /**
@@ -400,11 +411,7 @@ class OpportunityFollowUpReport
      */
     private function applySort(Builder $query, string $sort, string $direction): void
     {
-        $column = self::SORTS[$sort] ?? 'last_activity_at';
-        $direction = $direction === 'asc' ? 'ASC' : 'DESC';
-
-        $query->orderByRaw($query->getQuery()->getGrammar()->wrap("opportunities.{$column}")." {$direction} NULLS LAST")
-            ->orderByDesc('opportunities.id');
+        $this->sortNullsLast($query, 'opportunities', self::SORTS[$sort] ?? 'last_activity_at', $direction);
     }
 
     /**
@@ -444,10 +451,5 @@ class OpportunityFollowUpReport
 
             return $query();
         });
-    }
-
-    private function decimal(mixed $value): string
-    {
-        return number_format(round((float) $value, 2), 2, '.', '');
     }
 }

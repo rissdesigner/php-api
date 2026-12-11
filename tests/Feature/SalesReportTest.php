@@ -51,7 +51,7 @@ class SalesReportTest extends TestCase
             ->assertJsonPath('data.0.id', $invoice->id)
             ->assertJsonPath('data.0.paid_amount', '300.00')
             ->assertJsonPath('data.0.balance', '700.00')
-            ->assertJsonPath('data.0.payments_count', 3)
+            ->assertJsonPath('data.0.payments_count', 2)
             ->assertJsonPath('data.0.user_id', $this->seller->id)
             ->assertJsonPath('data.0.user_name', 'Seller')
             ->assertJsonPath('data.0.status.code', 'INV_ISSUED');
@@ -107,7 +107,26 @@ class SalesReportTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.collected_amount', '5750.00')
             ->assertJsonPath('data.invoiced_paid_amount', '0.00')
-            ->assertJsonPath('data.payments', 3);
+            ->assertJsonPath('data.payments', 2);
+    }
+
+    public function test_draft_invoices_and_payments_are_listed_but_left_out_of_the_totals(): void
+    {
+        $issued = $this->invoice($this->seller, 'INV_ISSUED', '1000.00', '2026-10-10');
+        $draft = $this->invoice($this->seller, 'INV_DRAFT', '500.00', '2026-10-11');
+        $draftPayment = $this->payment($issued, 'PAY_DRAFT', '200.00', '2026-10-12');
+
+        $this->assertEqualsCanonicalizing([$issued->id, $draft->id], array_keys($this->rows('/invoices')));
+        $this->assertSame([$draftPayment->id], array_keys($this->rows('/payments')));
+        $this->report('/summary')
+            ->assertOk()
+            ->assertJsonPath('data.invoiced_amount', '1000.00')
+            ->assertJsonPath('data.balance', '1000.00')
+            ->assertJsonPath('data.invoices', 1)
+            ->assertJsonPath('data.payments', 0)
+            ->assertJsonPath('data.sellers', [
+                ['user_id' => $this->seller->id, 'name' => 'Seller', 'invoiced_amount' => '1000.00', 'paid_amount' => '0.00'],
+            ]);
     }
 
     public function test_the_invoice_of_a_payment_has_its_balance_at_the_end_of_the_period(): void
@@ -210,7 +229,8 @@ class SalesReportTest extends TestCase
             ->assertJsonPath('data.0.id', $pending->id)
             ->assertJsonPath('data.1.id', $paid->id);
         $this->report('/invoices', ['filter' => ['paid_amount' => '900']])->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $paid->id);
-        $this->report('/invoices', ['filter' => ['payments_count' => '1', 'user_id' => (string) $this->other->id]])
+        // The draft payment is listed but not counted.
+        $this->report('/invoices', ['filter' => ['payments_count' => '0', 'user_id' => (string) $this->other->id]])
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $pending->id);
