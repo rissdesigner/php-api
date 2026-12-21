@@ -7,11 +7,12 @@ use App\Models\Contact;
 use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Concerns\BuildsSalesGoalRecords;
 use Tests\TestCase;
 
 class StatusesCrudTest extends TestCase
 {
-    use RefreshDatabase;
+    use BuildsSalesGoalRecords, RefreshDatabase;
 
     public function test_status_write_routes_require_authentication(): void
     {
@@ -134,5 +135,19 @@ class StatusesCrudTest extends TestCase
             ->deleteJson("/api/status/{$status->id}")
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['status']);
+    }
+
+    public function test_it_cannot_delete_a_status_used_by_any_record_even_a_deleted_one(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->createInvoice($admin, 'INV_ISSUED', null)->delete();
+        $status = Status::query()->where('code', 'INV_ISSUED')->firstOrFail();
+
+        $this->withToken($admin->createToken('api')->plainTextToken)
+            ->deleteJson("/api/status/{$status->id}")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status']);
+
+        $this->assertNotSoftDeleted($status);
     }
 }

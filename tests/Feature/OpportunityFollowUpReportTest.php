@@ -11,6 +11,7 @@ use App\Models\Opportunity;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\Quote;
+use App\Models\Status;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -111,6 +112,19 @@ class OpportunityFollowUpReportTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.opportunities', 1)
             ->assertJsonPath('data.amount', '500.00');
+    }
+
+    public function test_a_deleted_draft_status_still_leaves_its_invoices_out_of_the_amount(): void
+    {
+        $drafted = $this->opportunity('2026-10-02 10:00:00');
+        $this->quote($drafted, 'QT_ACCEPTED', '500.00', '2026-10-03 10:00:00');
+        $this->invoice($drafted, 'INV_DRAFT', '900.00', '2026-10-04 10:00:00');
+        Status::query()->where('code', 'INV_DRAFT')->firstOrFail()->delete();
+
+        $row = $this->rows()[$drafted->id];
+
+        $this->assertSame(['quote', '500.00', 'MXN'], $this->amountOf($row));
+        $this->assertNull($row['invoice_id']);
     }
 
     public function test_a_usd_invoice_keeps_its_currency_and_the_summary_adds_it_in_mxn(): void

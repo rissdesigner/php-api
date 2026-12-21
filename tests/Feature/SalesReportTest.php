@@ -102,7 +102,7 @@ class SalesReportTest extends TestCase
 
         $this->assertCount(3, $rows);
         $this->assertSame(['5550.00', $this->seller->id, 'Seller'], [$rows[$applied->id]['amount_mxn'], $rows[$applied->id]['user_id'], $rows[$applied->id]['user_name']]);
-        $this->assertNull($rows[$withoutInvoice->id]['user_id']);
+        $this->assertSame([$this->admin->id, 'Admin'], [$rows[$withoutInvoice->id]['user_id'], $rows[$withoutInvoice->id]['user_name']]);
         $this->report('/summary')
             ->assertOk()
             ->assertJsonPath('data.collected_amount', '5750.00')

@@ -185,6 +185,40 @@ class AccountsReceivableReportTest extends TestCase
         $this->report("/{$foreign->contact_id}", [], $this->seller)->assertNotFound();
     }
 
+    public function test_non_admin_users_only_get_the_customers_and_documents_they_can_see(): void
+    {
+        // The sale is the seller's, but the customer belongs to another user: GET /contacts hides it.
+        $hidden = $this->invoice($this->seller, 'INV_ISSUED', '900.00', '2026-10-12', contact: $this->contact(['user_id' => $this->other->id]));
+        $own = $this->invoice($this->seller, 'INV_ISSUED', '100.00', '2026-10-10');
+        $contact = Contact::query()->findOrFail($own->contact_id);
+        $ownEvent = $this->event($contact, sale: $own->sale);
+        $this->event($contact, sale: $own->sale)->forceFill(['user_id' => $this->other->id])->save();
+
+        $this->report('', [], $this->seller)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $own->contact_id);
+        $this->report('/summary', [], $this->seller)->assertOk()
+            ->assertJsonPath('data.balance', '100.00')
+            ->assertJsonPath('data.customers', 1);
+        $this->report("/{$hidden->contact_id}", [], $this->seller)->assertNotFound();
+        $this->assertSame([$ownEvent->id], array_column($this->report("/{$own->contact_id}", [], $this->seller)->assertOk()->json('data.events'), 'id'));
+
+        $this->assertCount(2, $this->rows(''));
+        $this->report("/{$own->contact_id}")->assertOk()->assertJsonCount(2, 'data.events');
+    }
+
+    public function test_the_overdue_amount_is_rounded_like_the_balance(): void
+    {
+        // 1712.3449 invoiced and 100.0051 paid in MXN: rounding each sum gives 1612.33, rounding the
+        // difference would give 1612.34, more than the balance.
+        $invoice = $this->invoice($this->seller, 'INV_ISSUED', '100.00', '2026-10-05', 'USD', '17.123449', '2026-10-20');
+        $this->payment($invoice, 'PAY_APPLIED', '5.00', '2026-10-10')
+            ->forceFill(['currency_id' => $this->currencyId('USD'), 'exchange_rate' => '20.001020'])
+            ->save();
+
+        $row = $this->rows('')[$invoice->contact_id];
+
+        $this->assertSame(['1612.33', '1612.33'], [$row['balance'], $row['overdue_amount']]);
+    }
+
     public function test_the_detail_lists_the_pending_invoices_and_the_documents_of_their_sales(): void
     {
         $contact = $this->contact();
@@ -238,6 +272,21 @@ class AccountsReceivableReportTest extends TestCase
 
         $this->report('', ['filter' => ['unknown' => 'x']])->assertUnprocessable();
         $this->report('', ['filter' => ['contact_origin_id' => '1']])->assertUnprocessable();
+    }
+
+    public function test_a_phone_of_a_deleted_country_does_not_sort_by_its_calling_code(): void
+    {
+        // GET /contacts shows no calling code for a deleted country, so it does not sort by one either.
+        $gone = Country::factory()->create(['calling_code' => '1']);
+        $gone->delete();
+        $noCode = $this->contact();
+        $withCode = $this->contact();
+        $this->phone($noCode, '1111111111', $gone);
+        $this->phone($withCode, '9999999999');
+        $this->invoice($this->seller, 'INV_ISSUED', '50.00', '2026-10-10', contact: $noCode);
+        $this->invoice($this->seller, 'INV_ISSUED', '60.00', '2026-10-11', contact: $withCode);
+
+        $this->assertSame([$withCode->id, $noCode->id], array_keys($this->rows('', ['sort' => 'phone'])));
     }
 
     public function test_it_requires_the_permission_and_valid_dates(): void
@@ -350,11 +399,11 @@ class AccountsReceivableReportTest extends TestCase
         ]);
     }
 
-    private function phone(Contact $contact, string $number): void
+    private function phone(Contact $contact, string $number, ?Country $country = null): void
     {
         ContactPhone::query()->create([
             'contact_id' => $contact->id,
-            'country_id' => Country::query()->value('id'),
+            'country_id' => $country->id ?? Country::query()->value('id'),
             'phone' => $number,
             'type' => 'business',
             'main' => true,

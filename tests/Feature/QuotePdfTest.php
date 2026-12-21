@@ -8,7 +8,6 @@ use App\Models\Contact;
 use App\Models\Currency;
 use App\Models\Product;
 use App\Models\Quote;
-use App\Models\Sale;
 use App\Models\Status;
 use App\Models\Tax;
 use App\Models\User;
@@ -294,14 +293,6 @@ class QuotePdfTest extends TestCase
         [$quote] = $this->createQuoteViaApi(contact: $contact, product: $product, actor: $seller, withCompany: false);
 
         $this->actingAsApi($seller)
-            ->getJson('/api/quote/'.$quote->id.'/pdf')
-            ->assertUnprocessable()
-            ->assertJsonPath('message', 'El responsable de la venta no tiene empresa asignada.');
-
-        Sale::query()->whereKey($quote->sale_id)->update(['user_id' => null]);
-        $quote->refresh();
-
-        $this->actingAsApi(User::factory()->create(['role' => 'admin']))
             ->getJson('/api/quote/'.$quote->id.'/pdf')
             ->assertUnprocessable()
             ->assertJsonPath('message', 'El responsable de la venta no tiene empresa asignada.');

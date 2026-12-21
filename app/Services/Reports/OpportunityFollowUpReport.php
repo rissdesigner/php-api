@@ -374,12 +374,13 @@ class OpportunityFollowUpReport
 
     /**
      * Resolved before building the query: as a subquery, PostgreSQL joins `statuses` again for every row.
+     * A deleted status still marks its records, as in draftCondition().
      *
      * @return list<int>
      */
     private function statusIds(StatusType $type, StatusLifecycle ...$lifecycles): array
     {
-        return Status::query()->where('type', $type)->lifecycle(...$lifecycles)->pluck('id')->all();
+        return Status::withTrashed()->where('type', $type)->lifecycle(...$lifecycles)->pluck('id')->all();
     }
 
     /**

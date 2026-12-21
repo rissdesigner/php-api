@@ -392,9 +392,12 @@ class SaleLogsCrudTest extends TestCase
 
     private function sale(): Sale
     {
+        $contact = Contact::factory()->create();
+
         return Sale::query()->create([
             'slug' => sprintf('SE-%s-%06d', now()->format('y'), Sale::withTrashed()->count() + 1),
-            'contact_id' => Contact::factory()->create()->id,
+            'contact_id' => $contact->id,
+            'user_id' => $contact->user_id,
         ]);
     }
 

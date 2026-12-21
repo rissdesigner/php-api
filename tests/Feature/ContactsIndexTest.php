@@ -424,6 +424,13 @@ class ContactsIndexTest extends TestCase
             collect($sortedPhone->json('data'))->pluck('phone')->filter()->values()->all()
         );
 
+        // The joins of these sorts keep the counts of the list.
+        foreach ([$sortedAddress, $sortedPhone] as $sorted) {
+            $summary = collect($sorted->json('data'))->firstWhere('id', $mxContact->id)['summary'];
+
+            $this->assertSame([1, 1, 0], [$summary['addresses'], $summary['phones'], $summary['pending_events']]);
+        }
+
         $filteredPhone->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Mexico Contact')

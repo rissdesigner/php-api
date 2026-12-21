@@ -128,6 +128,74 @@ class SellersReportTest extends TestCase
         }
     }
 
+    public function test_a_payment_keeps_the_seller_of_its_deleted_sale_so_the_cards_match_the_sales_report(): void
+    {
+        $invoice = $this->invoice($this->seller, 'INV_ISSUED', '100.00', '2026-09-20');
+        $this->payment($invoice, 'PAY_APPLIED', '50.00', '2026-10-10');
+        Sale::query()->findOrFail($invoice->sale_id)->delete();
+
+        $summary = $this->report('/summary')->assertOk()->json('data');
+        $sales = $this->api()->getJson('/api/reports/sales/summary?date_from=2026-10-01&date_to=2026-10-31')->assertOk()->json('data');
+
+        $this->assertSame(['50.00', 1], [$sales['collected_amount'], $sales['payments']]);
+        $this->assertSame([$sales['collected_amount'], $sales['payments']], [$summary['paid_amount'], $summary['payments']]);
+        $this->assertSame('50.00', $this->rows('')[$this->seller->id]['paid_amount']);
+        $payment = $this->report("/{$this->seller->id}/payments")->assertOk()->json('data.0');
+        $this->assertSame([$this->seller->id, 'Seller'], [$payment['user_id'], $payment['user_name']]);
+    }
+
+    public function test_a_payment_without_an_invoice_counts_for_the_owner_of_its_contact(): void
+    {
+        $contact = $this->contact($this->seller, '2026-09-01 10:00:00');
+        $byAdmin = $this->paymentWithoutInvoice($contact, '75.00', $this->admin);
+        $bySeller = $this->paymentWithoutInvoice($contact, '25.00', $this->seller);
+
+        $summary = $this->report('/summary')->assertOk()->json('data');
+        $sales = $this->api()->getJson('/api/reports/sales/summary?date_from=2026-10-01&date_to=2026-10-31')->assertOk()->json('data');
+        $detail = $this->report("/{$this->seller->id}/payments")->assertOk()->json('data');
+
+        $this->assertSame(['100.00', 2], [$sales['collected_amount'], $sales['payments']]);
+        $this->assertSame([$sales['collected_amount'], $sales['payments']], [$summary['paid_amount'], $summary['payments']]);
+        $this->assertEqualsCanonicalizing([$byAdmin->id, $bySeller->id], array_column($detail, 'id'));
+        $this->assertSame([$this->seller->id, 'Seller'], [$detail[0]['user_id'], $detail[0]['user_name']]);
+
+        // Without a sale, GET /payments only shows a payment to whoever created it, and so does the report.
+        $this->report('/summary', [], $this->seller)->assertOk()->assertJsonPath('data.paid_amount', '25.00');
+        $this->assertSame(
+            [$bySeller->id],
+            array_column($this->report("/{$this->seller->id}/payments", [], $this->seller)->assertOk()->json('data'), 'id')
+        );
+    }
+
+    public function test_non_admin_users_only_get_the_records_they_can_see_in_their_lists(): void
+    {
+        // The seller still owns the opportunity, but its sale moved to another user and someone else created
+        // it, so GET /opportunities no longer shows it to the seller.
+        $hidden = $this->createOpportunity($this->seller, 'OPP_PROPOSAL', '2026-10-05 10:00:00');
+        Sale::query()->whereKey($hidden->sale_id)->update(['user_id' => $this->other->id]);
+        $visible = $this->createOpportunity($this->seller, 'OPP_PROPOSAL', '2026-10-06 10:00:00');
+
+        $this->report('', [], $this->seller)->assertOk()->assertJsonPath('data.0.opportunities_count', 1);
+        $this->report('/summary', [], $this->seller)->assertOk()->assertJsonPath('data.opportunities', 1);
+        $this->assertSame(
+            [$visible->id],
+            array_column($this->report("/{$this->seller->id}/opportunities", [], $this->seller)->assertOk()->json('data'), 'id')
+        );
+        $this->assertSame(2, $this->rows('')[$this->seller->id]['opportunities_count']);
+    }
+
+    public function test_the_amount_filters_match_the_users_without_records(): void
+    {
+        // Not ending in 0.00: the filter matches part of the amount.
+        $this->invoice($this->seller, 'INV_ISSUED', '125.50', '2026-10-10');
+
+        $this->assertEqualsCanonicalizing(
+            [$this->admin->id, $this->other->id],
+            array_keys($this->rows('', ['filter' => ['invoiced_amount' => '0.00']]))
+        );
+        $this->assertCount(3, $this->rows('', ['filter' => ['paid_amount' => '0.00']]));
+    }
+
     public function test_non_admin_users_only_get_their_own_row(): void
     {
         $this->invoice($this->seller, 'INV_ISSUED', '100.00', '2026-10-10');
@@ -161,6 +229,7 @@ class SellersReportTest extends TestCase
         $this->assertSame($this->seller->id, $list('contacts')[0]['user_id']);
         // The join with sales must not overwrite the quote's own columns.
         $this->assertSame([$records['quote']->slug, $records['quote']->sale_id], [$quote['slug'], $quote['sale_id']]);
+        $this->assertSame($this->seller->id, $quote['sale']['user']['id']);
         $this->report("/{$this->other->id}/invoices")->assertOk()->assertJsonCount(0, 'data');
     }
 
@@ -333,6 +402,22 @@ class SellersReportTest extends TestCase
             'payment_method_id' => PaymentMethod::query()->value('id'),
             'created_by' => $this->admin->id,
             'created_at' => '2026-08-01 10:00:00',
+        ]);
+    }
+
+    private function paymentWithoutInvoice(Contact $contact, string $amount, User $createdBy): Payment
+    {
+        return $this->insert(new Payment, [
+            'slug' => $this->nextFolio('PY'),
+            'contact_id' => $contact->id,
+            'status_id' => $this->statusId('PAY_APPLIED'),
+            'payment_date' => '2026-10-10',
+            'amount' => $amount,
+            'currency_id' => $this->currencyId('MXN'),
+            'exchange_rate' => '1',
+            'payment_method_id' => PaymentMethod::query()->value('id'),
+            'created_by' => $createdBy->id,
+            'created_at' => '2026-10-10 10:00:00',
         ]);
     }
 

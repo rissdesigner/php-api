@@ -12,7 +12,6 @@ use App\Services\SellerRevenue;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +20,8 @@ use Illuminate\Support\Facades\DB;
  * Paid and balance of an invoice are as of the end of the period (applied payments dated up to date_to).
  * Totals are in MXN with each document's exchange rate and follow SellerRevenue, like the dashboard, except
  * that they leave drafts out: the lists still show draft invoices and payments, the counts and cards do not.
- * Admins see every record; other users only the ones of their own sales.
+ * Admins see every record; other users only the ones of their own sales and, among the payments without an
+ * invoice, the ones of their contacts that GET /payments shows them.
  */
 class SalesReport
 {
@@ -61,8 +61,7 @@ class SalesReport
 
     private const PAYMENT_RELATIONS = [
         'contact:id,name',
-        'sale:id,slug,user_id',
-        'sale.user:id,name,login',
+        'sale:id,slug',
         'status',
         'currency',
         'paymentMethod',
@@ -241,7 +240,8 @@ class SalesReport
 
     /**
      * The payments of the period as models with the relations of SalesReportPaymentResource; the report
-     * columns (user_id, amount_mxn…) are plain columns of `payments`.
+     * columns (user_id, amount_mxn…) are plain columns of `payments`. The seller's name comes from user_id
+     * and not from the sale, so a deleted sale or a payment without one still shows it.
      *
      * @return Builder<Payment>
      */
@@ -249,6 +249,8 @@ class SalesReport
     {
         return Payment::query()
             ->fromSub($this->paymentRows($user, $from, $to), 'payments')
+            ->leftJoin('users AS sellers', 'sellers.id', '=', 'payments.user_id')
+            ->select('payments.*', 'sellers.name AS user_name', 'sellers.login AS user_login')
             ->with([
                 ...self::PAYMENT_RELATIONS,
                 'invoice' => fn ($invoice) => $invoice->select('invoices.*')->addSelect(['paid_base' => $this->paidUpTo($to)]),
@@ -291,8 +293,10 @@ class SalesReport
     }
 
     /**
-     * Payments dated in the period, any status, with their seller and amount in MXN. The sellers report
-     * counts the ones that are not drafts and adds up the applied ones by seller.
+     * Payments dated in the period, any status, that the user can see in GET /payments, with their seller and
+     * amount in MXN. The seller is the one of the payment's sale, even if the sale was deleted; a payment
+     * without an invoice has no sale and counts for the owner of its contact. The sellers report counts the
+     * ones that are not drafts and adds up the applied ones by seller.
      *
      * @return Builder<Payment>
      */
@@ -301,14 +305,17 @@ class SalesReport
         [$draft, $draftBindings] = $this->draftCondition('payments');
         $applied = Status::query()->select('id')->where('code', 'PAY_APPLIED');
         $sellerId = $this->sellerId($user);
+        $seller = 'COALESCE(sales.user_id, contacts.user_id)';
 
         return Payment::query()
-            ->leftJoin('sales', fn (JoinClause $join) => $join->on('sales.id', '=', 'payments.sale_id')->whereNull('sales.deleted_at'))
-            ->when($sellerId !== null, fn (Builder $own) => $own->where('sales.user_id', $sellerId))
+            ->leftJoin('sales', 'sales.id', '=', 'payments.sale_id')
+            ->leftJoin('contacts', 'contacts.id', '=', 'payments.contact_id')
+            ->visibleTo($user)
+            ->when($sellerId !== null, fn (Builder $own) => $own->whereRaw("{$seller} = ?", [$sellerId]))
             ->whereDate('payments.payment_date', '>=', $from)
             ->whereDate('payments.payment_date', '<=', $to)
             ->select('payments.*')
-            ->selectRaw('sales.user_id AS user_id')
+            ->selectRaw("{$seller} AS user_id")
             ->selectRaw(SellerRevenue::PAID_MXN.' AS amount_base')
             ->selectRaw('ROUND('.SellerRevenue::PAID_MXN.', 2) AS amount_mxn')
             ->selectRaw("payments.status_id IN ({$applied->toSql()}) AS is_applied", $applied->getBindings())

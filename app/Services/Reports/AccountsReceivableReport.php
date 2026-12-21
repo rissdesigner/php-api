@@ -15,14 +15,16 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Accounts receivable of a period: the invoices of the sales report (dated in the period, same visibility)
- * that are not cancelled and still have a balance at $asOf, one row per customer. Paid and overdue are both
- * measured at $asOf: the applied payments dated up to it, and the invoices due before it. Amounts are in MXN
- * with each invoice's exchange rate. Draft invoices are left out of the rows and cards; the detail lists them.
+ * that are not cancelled and still have a balance at $asOf, one row per customer the user can see. Paid and
+ * overdue are both measured at $asOf: the applied payments dated up to it, and the invoices due before it.
+ * Amounts are in MXN with each invoice's exchange rate. Draft invoices are left out of the rows and cards;
+ * the detail lists them.
  */
 class AccountsReceivableReport
 {
@@ -117,6 +119,10 @@ class AccountsReceivableReport
      */
     public function detail(User $user, Contact $contact, Carbon $from, Carbon $to, Carbon $asOf): ?array
     {
+        if (! $contact->isVisibleTo($user)) {
+            return null;
+        }
+
         $invoices = $this->sales->invoiceList($user, $from, $to, $asOf)
             ->where('invoices.contact_id', $contact->id)
             ->tap(fn (Builder $pending) => $this->pending($pending->getQuery(), 'invoices'))
@@ -130,6 +136,7 @@ class AccountsReceivableReport
 
         $saleIds = $invoices->pluck('sale_id')->unique()->values()->all();
         $opportunities = Opportunity::query()
+            ->visibleTo($user)
             ->whereIn('sale_id', $saleIds)
             ->withLockFlags()
             ->with(self::OPPORTUNITY_RELATIONS)
@@ -139,6 +146,7 @@ class AccountsReceivableReport
         return [
             'invoices' => $invoices,
             'quotes' => Quote::query()
+                ->visibleTo($user)
                 ->whereIn('sale_id', $saleIds)
                 ->withLockFlags()
                 ->with(self::QUOTE_RELATIONS)
@@ -146,6 +154,7 @@ class AccountsReceivableReport
                 ->get(),
             'opportunities' => $opportunities,
             'events' => Event::query()
+                ->visibleTo($user)
                 ->where(fn (Builder $events) => $events->whereIn('sale_id', $saleIds)
                     ->orWhereIn('opportunity_id', $opportunities->pluck('id')->all()))
                 ->with(self::EVENT_RELATIONS)
@@ -156,15 +165,21 @@ class AccountsReceivableReport
     }
 
     /**
-     * Totals per customer of the pending invoices that are not drafts. Balance is total − paid rounded as
-     * shown, so the columns add up on screen.
+     * Totals per customer of the pending invoices that are not drafts, only of the customers the user can
+     * see in GET /contacts. Balance and overdue are total − paid rounded as shown, so the columns add up on
+     * screen and overdue never exceeds the balance.
      */
     private function totals(User $user, Carbon $from, Carbon $to, Carbon $asOf): QueryBuilder
     {
         $pending = DB::query()->fromSub($this->sales->invoiceRows($user, $from, $to, $asOf), 'pending');
         $this->pending($pending, 'pending');
-        $pending->whereRaw('NOT pending.is_draft');
-        $owed = '(pending.invoiced_mxn - pending.paid_base)';
+        $pending->whereRaw('NOT pending.is_draft')
+            ->when(! $user->isAdmin(), fn (QueryBuilder $visible) => $visible->whereIn(
+                'pending.contact_id',
+                Contact::withTrashed()->visibleTo($user)->select('contacts.id'),
+            ));
+        $overdue = 'FILTER (WHERE pending.due_date < ?)';
+        $dueBefore = [$asOf->toDateString(), $asOf->toDateString()];
 
         return $pending
             ->groupBy('pending.contact_id')
@@ -172,7 +187,7 @@ class AccountsReceivableReport
             ->selectRaw('ROUND(SUM(pending.invoiced_mxn), 2) AS total')
             ->selectRaw('ROUND(SUM(pending.paid_base), 2) AS paid_amount')
             ->selectRaw('ROUND(SUM(pending.invoiced_mxn), 2) - ROUND(SUM(pending.paid_base), 2) AS balance')
-            ->selectRaw("ROUND(COALESCE(SUM({$owed}) FILTER (WHERE pending.due_date < ?), 0), 2) AS overdue_amount", [$asOf->toDateString()])
+            ->selectRaw("COALESCE(ROUND(SUM(pending.invoiced_mxn) {$overdue}, 2) - ROUND(SUM(pending.paid_base) {$overdue}, 2), 0.00) AS overdue_amount", $dueBefore)
             ->selectRaw('COUNT(*) AS invoices_count')
             ->selectRaw('MIN(pending.invoice_date) AS invoice_date, MIN(pending.due_date) AS due_date');
     }
@@ -190,8 +205,8 @@ class AccountsReceivableReport
      */
     private function sort(Builder $query, string $sort, string $direction): void
     {
-        // Same order as GET /contacts (calling code, then number), with subqueries: Contact::scopeApplySort
-        // joins and selects contacts.* again, which would drop the counts of withListData().
+        // Same order as GET /contacts (calling code, then number), but with nulls last like every column of
+        // the report.
         if ($sort === 'phone') {
             foreach (['countries.calling_code', 'contact_phones.phone'] as $column) {
                 $this->orderByMainPhone($query, $column, $direction);
@@ -211,7 +226,8 @@ class AccountsReceivableReport
     private function orderByMainPhone(Builder $query, string $column, string $direction): void
     {
         $value = ContactPhone::query()
-            ->leftJoin('countries', 'countries.id', '=', 'contact_phones.country_id')
+            ->leftJoin('countries', fn (JoinClause $join) => $join->on('countries.id', '=', 'contact_phones.country_id')
+                ->whereNull('countries.deleted_at'))
             ->select($column)
             ->whereColumn('contact_phones.contact_id', 'contacts.id')
             ->where('contact_phones.main', true)

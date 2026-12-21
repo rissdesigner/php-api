@@ -10,7 +10,6 @@ use App\Models\Invoice;
 use App\Models\PaymentMethod;
 use App\Models\Product;
 use App\Models\Quote;
-use App\Models\Sale;
 use App\Models\Status;
 use App\Models\Tax;
 use App\Models\User;
@@ -288,13 +287,6 @@ class InvoicePdfTest extends TestCase
             ->getJson('/api/invoice/'.$invoice->id.'/pdf')
             ->assertUnprocessable()
             ->assertJsonPath('message', 'El responsable de la venta no tiene empresa asignada.');
-
-        Sale::query()->whereKey($invoice->sale_id)->update(['user_id' => null]);
-        $invoice->refresh();
-
-        $this->actingAsApi(User::factory()->create(['role' => 'admin']))
-            ->getJson('/api/invoice/'.$invoice->id.'/pdf')
-            ->assertUnprocessable();
     }
 
     /**

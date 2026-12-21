@@ -344,8 +344,9 @@ class Contact extends Model
             ->leftJoin('states', function ($join): void {
                 $join->on('addresses.state_id', '=', 'states.id')
                     ->whereNull('states.deleted_at');
-            })
-            ->select('contacts.*');
+            });
+
+        $this->selectOnlyContactColumns($query);
     }
 
     /**
@@ -361,8 +362,22 @@ class Contact extends Model
             ->leftJoin('countries', function ($join): void {
                 $join->on('contact_phones.country_id', '=', 'countries.id')
                     ->whereNull('countries.deleted_at');
-            })
-            ->select('contacts.*');
+            });
+
+        $this->selectOnlyContactColumns($query);
+    }
+
+    /**
+     * Keeps the joined tables of a sort from overwriting the contact's columns. Only when nothing is selected
+     * yet: selecting contacts.* again would drop the counts and lock flags of withListData().
+     *
+     * @param  Builder<Contact>  $query
+     */
+    private function selectOnlyContactColumns(Builder $query): void
+    {
+        if ($query->getQuery()->columns === null) {
+            $query->select('contacts.*');
+        }
     }
 
     private function escapeLike(string $value): string

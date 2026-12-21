@@ -148,8 +148,8 @@ class PermissionsCrudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.users_count', 1)
             ->assertJsonPath('data.users.0.id', $user->id)
-            ->assertJsonPath('data.routes.0.method', 'GET')
-            ->assertJsonPath('data.routes.0.url', '/customers');
+            // Routes are sorted by method and URI, and the permission also reads catalogs listed before it.
+            ->assertJsonFragment(['method' => 'GET', 'url' => '/customers']);
 
         $this->assertDatabaseHas('permission_user', [
             'permission_id' => $permission->id,

@@ -19,8 +19,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * What each seller generated in a period, one row per user. A record counts for the user responsible for
  * it, as in the dashboard: contacts, opportunities and events by their user_id; quotes, invoices and
- * payments by the seller of their sale. Invoices and payments are the rows of the sales report, in MXN: sold is what its
- * chart shows (cancelled invoices left out) and collected is its collected in the period (applied payments).
+ * payments by the seller of their sale, and a payment without an invoice by the owner of its contact.
+ * Invoices and payments are the rows of the sales report, in MXN: sold is what its chart shows (cancelled
+ * invoices left out) and collected is its collected in the period (applied payments).
  * Drafts are left out of the counts and amounts; the detail lists them.
  * Every active user is a row, even without records; admins see every user, other users only themselves.
  */
@@ -143,15 +144,15 @@ class SellersReport
                 ->where('payments.user_id', $seller->id)
                 ->orderByDesc('payments.payment_date'),
             // Selected before the lock flags: the join with sales would otherwise overwrite the quote's columns.
-            'quotes' => $this->sellerRecords('quotes', $seller, $from, $to)
+            'quotes' => $this->sellerRecords('quotes', $user, $seller, $from, $to)
                 ->select('quotes.*')
                 ->withLockFlags()
                 ->with(self::QUOTE_RELATIONS),
-            'contacts' => $this->sellerRecords('contacts', $seller, $from, $to)->withListData(),
-            'opportunities' => $this->sellerRecords('opportunities', $seller, $from, $to)
+            'contacts' => $this->sellerRecords('contacts', $user, $seller, $from, $to)->withListData(),
+            'opportunities' => $this->sellerRecords('opportunities', $user, $seller, $from, $to)
                 ->withLockFlags()
                 ->with(self::OPPORTUNITY_RELATIONS),
-            'events' => $this->sellerRecords('events', $seller, $from, $to)->with(self::EVENT_RELATIONS),
+            'events' => $this->sellerRecords('events', $user, $seller, $from, $to)->with(self::EVENT_RELATIONS),
         };
 
         return $query->orderByDesc("{$records}.id")->paginate($perPage, ['*'], 'page', $page);
@@ -174,8 +175,9 @@ class SellersReport
         }
 
         return $rows
-            ->selectRaw('COALESCE(invoices_totals.invoiced, 0) AS invoiced_amount')
-            ->selectRaw('COALESCE(payments_totals.paid, 0) AS paid_amount')
+            // 0.00 and not 0, so the amount filter (a LIKE on the text) also matches the users without records.
+            ->selectRaw('COALESCE(invoices_totals.invoiced, 0.00) AS invoiced_amount')
+            ->selectRaw('COALESCE(payments_totals.paid, 0.00) AS paid_amount')
             ->where(function (QueryBuilder $listed): void {
                 $listed->whereNull('users.deleted_at');
 
@@ -198,7 +200,7 @@ class SellersReport
 
         foreach (self::SELLER_COLUMNS as $records => $column) {
             [$draft, $bindings] = $this->draftCondition($records);
-            $totals[$records] = $this->createdIn($records, $from, $to)
+            $totals[$records] = $this->createdIn($records, $user, $from, $to)
                 ->when($sellerId !== null, fn (Builder $own) => $own->where($column, $sellerId))
                 ->toBase()
                 ->groupBy($column)
@@ -224,20 +226,20 @@ class SellersReport
      *
      * @return Builder<*>
      */
-    private function sellerRecords(string $records, User $seller, Carbon $from, Carbon $to): Builder
+    private function sellerRecords(string $records, User $user, User $seller, Carbon $from, Carbon $to): Builder
     {
-        return $this->createdIn($records, $from, $to)
+        return $this->createdIn($records, $user, $from, $to)
             ->where(self::SELLER_COLUMNS[$records], $seller->id)
             ->orderByDesc("{$records}.created_at");
     }
 
     /**
-     * Contacts, opportunities, events or quotes created in the period, any status. Quotes join their sale,
-     * which holds the seller.
+     * Contacts, opportunities, events or quotes created in the period, any status, that the user can see
+     * in their own lists (visibleTo). Quotes join their sale, which holds the seller.
      *
      * @return Builder<*>
      */
-    private function createdIn(string $records, Carbon $from, Carbon $to): Builder
+    private function createdIn(string $records, User $user, Carbon $from, Carbon $to): Builder
     {
         $query = match ($records) {
             'contacts' => Contact::query(),
@@ -249,6 +251,6 @@ class SellersReport
             ),
         };
 
-        return $query->whereBetween("{$records}.created_at", [$from, $to]);
+        return $query->visibleTo($user)->whereBetween("{$records}.created_at", [$from, $to]);
     }
 }

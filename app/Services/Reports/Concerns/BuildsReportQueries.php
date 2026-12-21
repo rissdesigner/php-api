@@ -18,9 +18,9 @@ trait BuildsReportQueries
     private ?string $draftStatusIds = null;
 
     /**
-     * Relations of QuoteListResource.
+     * Relations of QuoteListResource, as in GET /quotes.
      */
-    private const QUOTE_RELATIONS = ['sale:id,slug,user_id', 'contact:id,name', 'parentQuote:id,slug', 'status', 'currency', 'createdBy:id,name,login'];
+    private const QUOTE_RELATIONS = ['sale:id,slug,user_id', 'sale.user:id,name,login', 'contact:id,name', 'parentQuote:id,slug', 'status', 'currency', 'createdBy:id,name,login'];
 
     /**
      * Relations of OpportunityListResource, as in GET /opportunities.
