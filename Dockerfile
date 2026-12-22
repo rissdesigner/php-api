@@ -20,7 +20,9 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
         nginx supervisor gettext-base \
         libpq-dev libicu-dev libzip-dev unzip \
- && docker-php-ext-install pdo_pgsql pgsql bcmath intl zip opcache pcntl \
+        libpng-dev libjpeg62-turbo-dev libwebp-dev libfreetype6-dev \
+ && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
+ && docker-php-ext-install pdo_pgsql pgsql bcmath intl zip opcache pcntl gd \
  && apt-get clean && rm -rf /var/lib/apt/lists/* \
  && rm -f /etc/nginx/sites-enabled/default
 

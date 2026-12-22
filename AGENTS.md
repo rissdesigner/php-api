@@ -2,7 +2,7 @@
 
 ## Proyecto
 
-Backend API REST en Laravel 12 (PHP 8.2) para una aplicación Next.js.
+Backend API REST en Laravel 12 (PHP 8.4) para una aplicación Next.js.
 
 Las rutas API responden JSON. No usar Blade ni vistas web para responder al API. Excepciones: plantillas Blade en `resources/views/pdf/` para generar documentos (cotizaciones, facturas), que se entregan como PDF y nunca como HTML, y plantillas en `resources/views/emails/` para el cuerpo de los correos que envía el sistema.
 
